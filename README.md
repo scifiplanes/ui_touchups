@@ -1,0 +1,17 @@
+# UI touch-ups
+
+Small interactive prototypes for EVE Frontier HUD and UI details. Each one lives in its own folder.
+
+| Prototype | |
+|---|---|
+| [`toast/`](toast/) | HUD notification toast and its fold / unfold animation |
+
+## Run locally
+Serve the repo root and open a prototype's folder:
+```bash
+python3 -m http.server 8000
+```
+Then go to http://localhost:8000/toast/.
+
+## Deploy (Vercel)
+The site is static. Import the repo with the framework preset set to **Other**, no build command, and the repo root as the output directory. The root `index.html` lists the prototypes, and each folder is served at its own path (for example `/toast/`). `vercel.json` turns on trailing slashes so that `/toast` redirects to `/toast/` and the prototypes' relative asset paths resolve.

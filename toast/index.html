@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HUD Toast</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  :root{
+    --ivory: rgb(239,230,208);
+    --line: rgba(240,214,188,.55);
+    --rail: rgba(240,214,188,.42);
+    --edge: rgb(255,238,218);
+    --orange: rgb(255,104,40);
+    --ui-bg: rgba(14,8,5,.86);
+    --ui-fg: rgba(239,230,208,.82);
+    --ui-dim: rgba(239,230,208,.42);
+    --disket: "Disket Mono", ui-monospace, monospace;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  html,body{margin:0;height:100%;background:#140b07;overflow:hidden;font-family:var(--disket);color:var(--ui-fg);-webkit-font-smoothing:antialiased}
+
+  /* ── stage: a 960 × 480 crop of the reference screenshot, at its own pixel scale ── */
+  #view{position:fixed;inset:0;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:960px;height:480px;transform-origin:0 0;background:#9a5733 center/100% 100% no-repeat}
+  #stage.bg-clean{background-image:url(ref-clean.webp)}
+  #stage.bg-original{background-image:url(ref.webp)}
+  #stage.bg-flat{background:radial-gradient(ellipse at 50% 40%,#b8693c 0%,#8e4a29 55%,#6b3519 100%)}
+
+  /* ── toast: every child is positioned from the toast's centre (0,0) ── */
+  #toast{position:absolute;left:480.3px;top:182.5px;width:0;height:0}
+  #toast.hidden-ab{visibility:hidden}
+  #toast > *{position:absolute;left:0;top:0}
+  .panel{background:rgba(14,6,1,.44);will-change:clip-path}
+  .dot{position:absolute;width:1px;height:1px;background:rgb(240,220,200)}
+  .edge{height:1px;background:var(--edge)}
+  .rail{width:1px;background:var(--rail)}
+  .rail i{position:absolute;height:1px;width:9px;background:var(--rail)}
+  .rail.l i{right:1px} .rail.r i{left:1px}
+  .cross{width:11px;height:11px;margin:-5.5px 0 0 -5.5px}   /* arms centred on the cross's point, like every other 1 px line */
+  .cross::before,.cross::after{content:"";position:absolute;background:var(--line)}
+  .cross::before{left:0;top:5px;width:11px;height:1px}
+  .cross::after{left:5px;top:0;width:1px;height:11px}
+
+  .row1{display:flex;align-items:center;gap:8.6px;white-space:nowrap;transform:translate(-50%,-50%);top:-6.5px!important}
+  .row1 svg{width:18px;height:18px;display:block}
+  .title{font-size:12px;line-height:1;color:rgba(222,216,210,.66);letter-spacing:var(--title-ls,0)}
+  .sub{font-family:var(--mono);font-size:9.4px;line-height:1;color:rgba(222,210,198,.44);white-space:nowrap;transform:translate(-50%,-50%);top:19px!important;letter-spacing:var(--sub-ls,0)}
+  .ch{display:inline-block;white-space:pre}
+  .ch.cur{background:rgba(239,230,208,.45);color:transparent}
+  .key{display:inline-block;border:1px solid rgba(222,210,198,0);padding:2.6px 4.2px 3px;margin:0 4px;line-height:1}
+
+  /* ── debug panel ── */
+  #dbg{position:fixed;right:12px;top:12px;width:254px;background:var(--ui-bg);border:1px solid rgba(239,230,208,.12);padding:12px 14px 14px;font-size:11px;line-height:1.45;max-height:calc(100vh - 210px);overflow:auto;z-index:5}
+  #dbg h1{font-size:11px;letter-spacing:.14em;margin:0 0 10px;color:var(--ivory);font-weight:normal}
+  #dbg h2{font-size:9.5px;letter-spacing:.14em;margin:14px 0 6px;color:var(--ui-dim);font-weight:normal}
+  #dbg .btns{display:flex;flex-wrap:wrap;gap:4px}
+  #dbg button,#dbg select,#dbg input[type=text]{font:inherit;font-size:10.5px;color:var(--ui-fg);background:rgba(239,230,208,.06);border:1px solid rgba(239,230,208,.18);padding:4px 7px;border-radius:0;cursor:pointer}
+  #dbg input[type=text]{cursor:text;width:100%;box-sizing:border-box;margin-top:3px}
+  #dbg button:hover{background:rgba(239,230,208,.14)}
+  #dbg button.on{background:rgba(255,104,40,.22);border-color:rgba(255,104,40,.7);color:#ffd9c4}
+  #dbg button:focus-visible,#dbg select:focus-visible,#dbg input:focus-visible{outline:1px solid var(--orange);outline-offset:1px}
+  #dbg label{display:flex;align-items:center;gap:6px;margin-top:5px;cursor:pointer}
+  #dbg .sl{display:grid;grid-template-columns:62px 1fr 40px;align-items:center;gap:6px;margin-top:5px}
+  #dbg .sl output{text-align:right;color:var(--ui-dim);font-variant-numeric:tabular-nums}
+  #dbg input[type=range]{width:100%;accent-color:var(--orange)}
+  #dbg select{width:100%}
+  #dbg .keys{color:var(--ui-dim);font-size:9.5px;margin-top:12px;line-height:1.6}
+  #dbg kbd{font:inherit;border:1px solid rgba(239,230,208,.22);padding:0 3px;color:var(--ui-fg)}
+
+  /* ── motion strip ── */
+  #strip{position:fixed;left:12px;right:12px;bottom:12px;background:var(--ui-bg);border:1px solid rgba(239,230,208,.12);padding:10px 14px 12px;font-size:10px;z-index:5}
+  #strip .top{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  #strip .top .t{min-width:180px;color:var(--ivory);font-variant-numeric:tabular-nums}
+  #strip .top input{flex:1;accent-color:var(--orange)}
+  #strip .lanes{display:flex;gap:28px}
+  #strip .lane{position:relative}
+  #strip .lane h3{margin:0 0 4px;font-size:9.5px;letter-spacing:.14em;color:var(--ui-dim);font-weight:normal}
+  #strip .row{display:grid;grid-template-columns:150px 1fr;align-items:center;height:13px}
+  #strip .row .lb{color:var(--ui-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+  #strip .row.act .lb{color:var(--ivory)}
+  #strip .track{position:relative;height:100%}
+  #strip .bar{position:absolute;top:3px;height:7px;background:rgba(239,230,208,.16)}
+  #strip .row.act .bar{background:rgba(255,104,40,.55)}
+  #strip .bar span{position:absolute;left:100%;top:-2px;margin-left:5px;color:var(--ui-dim);font-size:8.5px;white-space:nowrap}
+  #strip .ph{position:absolute;top:16px;bottom:0;width:1px;background:var(--orange);pointer-events:none}
+  .hide-ui #dbg,.hide-ui #strip{display:none}
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="stage" class="bg-clean">
+    <div id="toast" aria-live="polite">
+      <div class="panel"></div>
+      <div class="edge et"></div><div class="edge eb"></div>
+      <div class="rail l"><i></i></div><div class="rail r"><i></i></div>
+      <div class="cross"></div><div class="cross"></div><div class="cross"></div><div class="cross"></div>
+      <div class="row1">
+        <svg viewBox="0 0 18 18" aria-hidden="true">
+          <polygon points="1,11.2 8,14.6 8,16.6 1,13.2" fill="#3a3430"/>
+          <polygon points="8,14.6 17,10.8 17,12.8 8,16.6" fill="#26211e"/>
+          <polygon points="1,8 8,11.4 8,13.2 1,9.8" fill="#9b948d"/>
+          <polygon points="8,11.4 17,7.6 17,9.4 8,13.2" fill="#6e6862"/>
+          <polygon points="1,8 10,4.2 17,7.6 8,11.4" fill="#f6f3ee"/>
+          <polygon points="1,5 10,1.2 17,4.6 8,8.4" fill="rgba(214,208,202,.62)"/>
+        </svg>
+        <span class="title"></span>
+      </div>
+      <div class="sub"></div>
+    </div>
+  </div>
+</div>
+
+<div id="dbg">
+  <h1>HUD TOAST · FOLD / UNFOLD</h1>
+  <div class="btns">
+    <button id="bPlay">Pause</button>
+    <button id="bReplay">Replay</button>
+    <button id="bIn">Unfold</button>
+    <button id="bOut">Fold</button>
+  </div>
+  <label><input type="checkbox" id="cLoop" checked> Loop the sequence</label>
+
+  <h2>SPEED</h2>
+  <div class="btns" id="speeds">
+    <button data-s="1" class="on">1×</button><button data-s="0.5">½×</button><button data-s="0.25">¼×</button><button data-s="0.1">⅒×</button>
+  </div>
+
+  <h2>TIMING</h2>
+  <div class="sl"><span>Unfold ×</span><input type="range" id="rTin" min="0.5" max="2" step="0.05" value="1"><output id="oTin"></output></div>
+  <div class="sl"><span>Fold ×</span><input type="range" id="rTout" min="0.5" max="2" step="0.05" value="1"><output id="oTout"></output></div>
+  <div class="sl"><span>Hold</span><input type="range" id="rHold" min="400" max="5000" step="100" value="1800"><output id="oHold"></output></div>
+  <label><input type="checkbox" id="cReduced"> Reduced motion (fade only)</label>
+
+  <h2>VIEW</h2>
+  <div class="sl"><span>Zoom</span><input type="range" id="rZoom" min="1" max="6" step="0.1" value="3.2"><output id="oZoom"></output></div>
+  <select id="sBg" aria-label="Background">
+    <option value="clean">Screenshot, toast removed</option>
+    <option value="original">Screenshot, original toast</option>
+    <option value="flat">Flat haze</option>
+  </select>
+
+  <h2>MESSAGE</h2>
+  <select id="sPreset" aria-label="Preset">
+    <option value="0">Refinery ready (reference)</option>
+    <option value="1">Print complete (sample)</option>
+    <option value="2">Long title (sample)</option>
+  </select>
+  <input type="text" id="iTitle" aria-label="Title">
+  <input type="text" id="iPre" aria-label="Hint, before key">
+  <input type="text" id="iKey" aria-label="Key">
+  <input type="text" id="iPost" aria-label="Hint, after key">
+
+  <div class="keys">
+    <kbd>Space</kbd> unfold / fold &nbsp; <kbd>R</kbd> replay<br>
+    <kbd>P</kbd> pause &nbsp; <kbd>←</kbd><kbd>→</kbd> step a frame<br>
+    <kbd>1</kbd>–<kbd>4</kbd> speed &nbsp; <kbd>C</kbd> hold to hide toast<br>
+    <kbd>D</kbd> hide this UI
+  </div>
+</div>
+
+<div id="strip">
+  <div class="top">
+    <span class="t" id="tRead"></span>
+    <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Scrub the sequence">
+  </div>
+  <div class="lanes" id="lanes"></div>
+</div>
+
+<script>
+/* ───────────────────────── geometry (reference screenshot pixels) ───────────────────────── */
+const G = {
+  W: 195.4, H: 59,        // panel
+  cross: 6,               // corner crosses sit this far outside the panel corners
+  rail: 10.4,             // side rails sit this far outside the panel
+  grid: 20.9,             // dot grid pitch
+  gridInset: 3.4,         // first column from the panel edge
+  pad: 20,                // min horizontal padding around the content (panel grows for long text)
+  titleAdv: 8, titleFS: 12, subAdv: 5.3, subFS: 9.4,   // glyph advances measured from the reference
+};
+
+/* ───────────────────────── motion spec: one table drives the render and the strip ───────────────────────── */
+const UNF = [
+  {k:'blip',  a:0,   b:90,  ease:'steps',      label:'Single + blips on'},
+  {k:'x',     a:40,  b:300, ease:'outQuint',   label:'Spreads horizontally'},
+  {k:'y',     a:230, b:450, ease:'outQuint',   label:'Opens vertically'},
+  {k:'edge',  a:40,  b:520, ease:'in 60 / out 120', label:'Scan edges glow, fade'},
+  {k:'tick',  a:440, b:540, ease:'outCubic',   label:'Rail ticks extend'},
+  {k:'grid',  a:360, b:560, ease:'centre-out', label:'Dot grid'},
+  {k:'icon',  a:400, b:520, ease:'steps',      label:'Icon flickers on'},
+  {k:'title', a:420, b:700, ease:'decode',     label:'Title decodes'},
+  {k:'sub',   a:500, b:760, ease:'linear',     label:'Hint types on'},
+];
+const FLD = [
+  {k:'content', a:0,   b:100, ease:'steps',      label:'Content flickers off'},
+  {k:'tick',    a:0,   b:70,  ease:'inCubic',    label:'Rail ticks retract'},
+  {k:'y',       a:70,  b:230, ease:'inCubic',    label:'Collapses to a line'},
+  {k:'x',       a:200, b:360, ease:'inOutCubic', label:'Line shrinks to a point'},
+  {k:'blip',    a:340, b:420, ease:'steps',      label:'Single + blips off'},
+];
+const TU = Math.max(...UNF.map(s => s.b)), TF = Math.max(...FLD.map(s => s.b));
+const GAP = 700;                       // empty time between looped takes
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (T, k) => T.find(s => s.k === k);
+const P = (t, T, k) => { const s = seg(T, k); return clamp((t - s.a) / (s.b - s.a)); };
+const E = {
+  outQuint: p => 1 - Math.pow(1 - p, 5),
+  outCubic: p => 1 - Math.pow(1 - p, 3),
+  inCubic: p => p * p * p,
+  inOutCubic: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2,
+};
+const hash = (i, j) => { const s = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return s - Math.floor(s); };
+/* stepped flicker: pattern values are held for equal slices of p */
+const on  = (p, pat) => p <= 0 ? 0 : p >= 1 ? 1 : pat[Math.floor(p * pat.length)];
+const off = (p, pat) => p <= 0 ? 1 : p >= 1 ? 0 : pat[Math.floor(p * pat.length)];
+const PAT_ON   = [.7, 0, 1, .25, 1, 1];
+const PAT_ICON = [.8, 0, .4, 1, .6, 1];
+const PAT_OFF  = [1, .3, 1, 0, .5, 0];
+const PAT_BLIP = [1, .2, 1, 0, .6, 0];
+
+let reduced = false;
+
+function unfoldState(t) {
+  const u = seg(UNF, 'edge');
+  if (reduced) { const a = clamp(t / 150); return {...OPEN, alpha: a, t}; }
+  return {
+    alpha: 1, t,
+    frameA: on(P(t, UNF, 'blip'), PAT_ON),
+    ox: E.outQuint(P(t, UNF, 'x')),
+    oy: E.outQuint(P(t, UNF, 'y')),
+    edgeA: .9 * clamp((t - u.a) / 60) * (1 - clamp((t - (u.b - 120)) / 120)),
+    tick: E.outCubic(P(t, UNF, 'tick')),
+    grid: P(t, UNF, 'grid'),
+    icon: on(P(t, UNF, 'icon'), PAT_ICON),
+    title: P(t, UNF, 'title'), titleOn: t >= seg(UNF, 'title').a,
+    sub: P(t, UNF, 'sub'),
+    content: 1,
+  };
+}
+const OPEN = {alpha:1, t:1e6, frameA:1, ox:1, oy:1, edgeA:0, tick:1, grid:1, icon:1, title:1, titleOn:true, sub:1, content:1};
+
+function foldState(t, S) {
+  if (reduced) return {...S, alpha: S.alpha * (1 - clamp(t / 150))};
+  const y = seg(FLD, 'y');
+  const blip = off(P(t, FLD, 'blip'), PAT_BLIP);
+  return {
+    ...S,
+    content: S.content * off(P(t, FLD, 'content'), PAT_OFF),
+    tick: S.tick * (1 - E.inCubic(P(t, FLD, 'tick'))),
+    oy: S.oy * (1 - E.inCubic(P(t, FLD, 'y'))),
+    ox: S.ox * (1 - E.inOutCubic(P(t, FLD, 'x'))),
+    edgeA: Math.max(S.edgeA, .9 * clamp((t - y.a) / 50)) * blip,
+    frameA: S.frameA * blip,
+    point: true,
+  };
+}
+const HIDDEN = {...OPEN, alpha: 0};
+
+/* ───────────────────────── DOM ───────────────────────── */
+const $ = s => document.querySelector(s);
+const toast = $('#toast'), panel = $('.panel'), et = $('.et'), eb = $('.eb');
+const railL = $('.rail.l'), railR = $('.rail.r'), crosses = [...document.querySelectorAll('.cross')];
+const row1 = $('.row1'), titleEl = $('.title'), subEl = $('.sub'), iconEl = $('.row1 svg');
+let W = G.W, H = G.H, dots = [], titleSpans = [], subSpans = [], keyEl = null, keyStart = 0, titleText = '';
+
+const PRESETS = [
+  {title:'READY',           pre:'Press', key:'ALT-I', post:'to view refinery'},
+  {title:'PRINTED',         pre:'Press', key:'F5',    post:'to open the Emergency Printer'},
+  {title:'LEAP DRIVE ONLINE', pre:'Hold', key:'SPACE', post:'to leap'},
+];
+
+function setMessage(m) {
+  titleText = m.title.toUpperCase();
+  titleEl.textContent = '';
+  titleSpans = [...titleText].map(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; titleEl.appendChild(s); return s; });
+  subEl.textContent = ''; subSpans = [];
+  const add = (txt, parent) => [...txt].forEach(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; s.dataset.c = c; parent.appendChild(s); subSpans.push(s); });
+  add(m.pre, subEl);
+  keyEl = document.createElement('span'); keyEl.className = 'key'; subEl.appendChild(keyEl);
+  keyStart = subSpans.length; add(m.key, keyEl);
+  add(m.post, subEl);
+  layout();
+}
+
+function layout() {
+  const cw = Math.max(row1.offsetWidth, subEl.offsetWidth);
+  W = Math.max(G.W, cw + 2 * G.pad);
+  panel.style.cssText = `left:${-W/2}px;top:${-H/2}px;width:${W}px;height:${H}px`;
+  dots.forEach(d => d.remove());
+  const cols = Math.floor((W - 2 * G.gridInset) / G.grid) + 1;
+  dots = [];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < cols; i++) {
+    const d = document.createElement('div'); d.className = 'dot';
+    const x = (i - (cols - 1) / 2) * G.grid + W / 2, y = (j - 1) * G.grid + H / 2;
+    d.style.left = x + 'px'; d.style.top = y + 'px';
+    d._thr = .75 * Math.abs(x - W / 2) / (W / 2) + .25 * hash(i, j);
+    d._i = i * 7 + j;
+    panel.appendChild(d); dots.push(d);
+  }
+}
+
+/* letter-spacing so the glyph advances match the reference */
+function calibrate() {
+  const em = font => {
+    const probe = document.createElement('span');
+    probe.style.cssText = `position:absolute;visibility:hidden;font:100px ${font};white-space:pre`;
+    probe.textContent = 'MMMMMMMMMM'; document.body.appendChild(probe);
+    const w = probe.getBoundingClientRect().width / 1000; probe.remove(); return w;
+  };
+  document.documentElement.style.setProperty('--title-ls', (G.titleAdv - G.titleFS * em('var(--disket)')).toFixed(3) + 'px');
+  document.documentElement.style.setProperty('--sub-ls', (G.subAdv - G.subFS * em('var(--mono)')).toFixed(3) + 'px');
+}
+
+const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%&*+/<>=?';
+function render(s) {
+  toast.style.opacity = s.alpha;
+  const hw = s.ox * W / 2, hh = s.oy * H / 2;
+  panel.style.clipPath = `inset(${H/2 - hh}px ${W/2 - hw}px)`;
+  panel.style.opacity = s.oy > 0 && s.ox > 0 ? 1 : 0;
+
+  // scan edges ride the panel's top and bottom; a point survives at full collapse
+  const ew = Math.max(2 * hw, s.point ? 1.5 : 0);
+  for (const [el, y] of [[et, -hh - .5], [eb, hh - .5]]) {
+    el.style.transform = `translate(${-ew/2}px,${y}px)`; el.style.width = ew + 'px'; el.style.opacity = s.edgeA;
+  }
+  const rx = hw + G.rail;
+  railL.style.transform = `translate(${-rx - 1}px,${-hh}px)`; railR.style.transform = `translate(${rx}px,${-hh}px)`;
+  // rails and their ticks wait for the vertical opening
+  const railA = s.frameA * clamp((s.oy - .15) / .35);
+  for (const r of [railL, railR]) { r.style.height = 2 * hh + 'px'; r.style.opacity = railA; r.firstChild.style.top = hh - .5 + 'px'; r.firstChild.style.width = 9 * s.tick + 'px'; }
+  // collapsed, the four crosses coincide as a single +; they split in pairs, sideways then vertically
+  const cx = hw + G.cross * clamp(s.ox * 4), cy = hh + G.cross * clamp(s.oy * 4);
+  [[-cx, -cy], [cx, -cy], [-cx, cy], [cx, cy]].forEach(([x, y], i) => { crosses[i].style.transform = `translate(${x}px,${y}px)`; crosses[i].style.opacity = s.frameA; });
+
+  // dot grid, centre-out with a little flicker on arrival
+  const q = Math.floor(s.t / 30);
+  for (const d of dots) {
+    const a = clamp((s.grid - d._thr * .8) / .2);
+    d.style.opacity = (a >= 1 ? .2 : a > 0 ? (hash(d._i, q) > .45 ? .2 : .05) : 0) * s.content;
+  }
+
+  row1.style.opacity = subEl.style.opacity = s.content;
+  iconEl.style.opacity = s.icon;
+
+  // title: locked glyphs, a short run of scrambled ones ahead of the lock
+  const n = titleSpans.length, locked = Math.floor(s.title * n + 1e-6), sq = Math.floor(s.t / 35);
+  titleSpans.forEach((sp, i) => {
+    let c = titleText[i], vis = true;
+    if (i >= locked) {
+      if (s.titleOn && i < locked + 3 && c !== ' ') c = GLYPHS[Math.floor(hash(i + 3, sq) * GLYPHS.length)];
+      else vis = false;
+    }
+    if (sp.textContent !== c) sp.textContent = c;
+    sp.style.visibility = vis ? 'visible' : 'hidden';
+  });
+
+  // hint: types on with a block cursor
+  const m = s.sub * subSpans.length, mi = Math.floor(m);
+  subSpans.forEach((sp, i) => {
+    sp.style.visibility = i < mi || (i === mi && s.sub > 0 && s.sub < 1) ? 'visible' : 'hidden';
+    sp.classList.toggle('cur', i === mi && s.sub > 0 && s.sub < 1);
+  });
+  const ka = clamp((m - keyStart) / 2);
+  keyEl.style.borderColor = `rgba(222,210,198,${.2 * (ka >= 1 ? 1 : ka > 0 ? (hash(9, sq) > .5 ? 1 : .3) : 0)})`;
+}
+
+/* ───────────────────────── playback ───────────────────────── */
+let speed = 1, tempoIn = 1, tempoOut = 1, hold = 1800, loop = true, playing = true;
+let mode = 'seq';                       // 'seq' = scripted take with scrub; 'manual' = Space toggles
+let ts = 0;                             // sequence time
+let man = {phase: 'hidden', t: 0, snap: null};
+const inLen = () => TU * tempoIn, outLen = () => TF * tempoOut, total = () => inLen() + hold + outLen();
+
+function seqState(t) {
+  if (t < inLen()) return unfoldState(t / tempoIn);
+  if (t < inLen() + hold) return unfoldState(TU);
+  if (t < total()) return foldState((t - inLen() - hold) / tempoOut, unfoldState(TU));
+  return HIDDEN;
+}
+function manState() {
+  const p = man.phase;
+  if (p === 'in') return unfoldState(man.t);
+  if (p === 'shown') return unfoldState(TU);
+  if (p === 'out') return foldState(man.t, man.snap);
+  return HIDDEN;
+}
+let cur = HIDDEN;
+
+/* hand the scripted take over to manual control at exactly the same moment */
+function toManual() {
+  if (mode !== 'seq') return;
+  mode = 'manual';
+  if (ts < inLen()) man = {phase: 'in', t: ts / tempoIn};
+  else if (ts < inLen() + hold) man = {phase: 'shown', t: 0};
+  else if (ts < total()) man = {phase: 'out', t: (ts - inLen() - hold) / tempoOut, snap: unfoldState(TU)};
+  else man = {phase: 'hidden', t: 0};
+}
+const isOpening = () => man.phase === 'in' || man.phase === 'shown';
+function doUnfold() {
+  toManual();
+  if (isOpening()) return;
+  let t0 = 0;
+  if (man.phase === 'out') {
+    if (reduced) t0 = cur.alpha * 150;
+    else if (cur.ox >= 1 && cur.oy >= 1) { man = {phase: 'shown', t: 0}; return; }   // still full size: just stay up
+    else {                                           // reverse from the current shape: fold and unfold trace the same (ox, oy) path
+      let best = 1e9;
+      for (let t = 0; t <= seg(UNF, 'y').b; t += 2) {
+        const s = unfoldState(t), d = Math.abs(s.ox - cur.ox) + Math.abs(s.oy - cur.oy);
+        if (d < best) { best = d; t0 = t; }
+      }
+    }
+  }
+  man = {phase: 'in', t: t0, snap: null};
+}
+function doFold() {
+  toManual();
+  if (!isOpening()) return;
+  if (reduced || (cur.ox >= 1 && cur.oy >= 1)) { man = {phase: 'out', t: 0, snap: cur}; return; }
+  // interrupted mid-unfold: skip the part of the fold that's already "done" by matching its shape
+  const snap = {...cur, ox: 1, oy: 1};
+  let t0 = 0, best = 1e9;
+  for (let t = 0; t <= seg(FLD, 'x').b; t += 2) {
+    const s = foldState(t, snap), d = Math.abs(s.ox - cur.ox) + Math.abs(s.oy - cur.oy);
+    if (d < best) { best = d; t0 = t; }
+  }
+  man = {phase: 'out', t: t0, snap};
+}
+function replay() { mode = 'seq'; ts = 0; playing = true; syncPlay(); }
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(100, now - last) * speed; last = now;
+  if (mode === 'seq') {
+    if (playing) {
+      ts += dt;
+      if (ts > total() + GAP) { if (loop) ts = 0; else { ts = total() + GAP; playing = false; syncPlay(); } }
+    }
+    cur = seqState(ts);
+  } else {
+    if (playing) {
+      if (man.phase === 'in') { man.t += dt / tempoIn; if (man.t >= TU) man = {phase: 'shown', t: 0}; }
+      else if (man.phase === 'out') { man.t += dt / tempoOut; if (man.t >= TF) man = {phase: 'hidden', t: 0}; }
+    }
+    cur = manState();
+  }
+  render(cur);
+  updateStrip();
+  requestAnimationFrame(frame);
+}
+
+/* ───────────────────────── motion strip ───────────────────────── */
+const lanes = $('#lanes');
+const PX_PER_MS = () => Math.max(.35, Math.min(.9, (innerWidth - 2 * 150 - 120) / (TU + TF)));
+let laneEls = [];
+function buildStrip() {
+  lanes.textContent = ''; laneEls = [];
+  const k = PX_PER_MS();
+  for (const [name, T, len] of [['UNFOLD', UNF, TU], ['FOLD', FLD, TF]]) {
+    const lane = document.createElement('div'); lane.className = 'lane';
+    lane.innerHTML = `<h3>${name} · ${len} MS</h3>`;
+    const rows = T.map(s => {
+      const r = document.createElement('div'); r.className = 'row';
+      r.innerHTML = `<span class="lb">${s.label}</span><div class="track" style="width:${len * k}px"><div class="bar" style="left:${s.a * k}px;width:${(s.b - s.a) * k}px"><span>${s.a}–${s.b} ${s.ease}</span></div></div>`;
+      lane.appendChild(r); return r;
+    });
+    const ph = document.createElement('div'); ph.className = 'ph'; lane.appendChild(ph);
+    lanes.appendChild(lane);
+    laneEls.push({T, rows, ph, len});
+  }
+}
+function updateStrip() {
+  let tu = -1, tf = -1, label;
+  if (mode === 'seq') {
+    if (ts < inLen()) tu = ts / tempoIn;
+    else if (ts < inLen() + hold) { tu = TU; label = 'hold'; }
+    else if (ts < total()) tf = (ts - inLen() - hold) / tempoOut;
+    else label = 'gap';
+    scrub.max = Math.round(total() + GAP);
+    if (!scrubbing) scrub.value = Math.round(ts);
+    $('#tRead').textContent = `${String(Math.round(ts)).padStart(4, ' ')} ms · ${label || (tu >= 0 ? 'unfold' : 'fold')}${playing ? '' : ' · paused'}${speed !== 1 ? ` · ${speed}×` : ''}`;
+  } else {
+    if (man.phase === 'in') tu = man.t; else if (man.phase === 'out') tf = man.t;
+    $('#tRead').textContent = `manual · ${man.phase}${playing ? '' : ' · paused'}${speed !== 1 ? ` · ${speed}×` : ''}`;
+  }
+  const k = PX_PER_MS();
+  laneEls.forEach((L, li) => {
+    const t = li === 0 ? tu : tf;
+    L.ph.style.display = t >= 0 && t <= L.len ? 'block' : 'none';
+    L.ph.style.left = 150 + t * k + 'px';
+    L.rows.forEach((r, i) => r.classList.toggle('act', t >= L.T[i].a && t < L.T[i].b));
+  });
+}
+
+/* ───────────────────────── view ───────────────────────── */
+let zoom = 3.2;
+const STAGE = {w: 960, h: 480}, ANCHOR = {x: 480.3, y: 182.5};
+function fit() {
+  const vw = innerWidth, vh = innerHeight;
+  const f = Math.min(vw / STAGE.w, vh / STAGE.h), k = f * zoom;
+  const nx = (vw - STAGE.w * f) / 2 + ANCHOR.x * f, ny = (vh - STAGE.h * f) / 2 + ANCHOR.y * f;
+  const uiHidden = document.body.classList.contains('hide-ui');
+  const tx = uiHidden ? vw / 2 : (vw - 280) / 2, ty = uiHidden ? vh / 2 : (vh - $('#strip').offsetHeight - 24) / 2;
+  const m = clamp(zoom - 1);
+  const px = nx + (tx - nx) * m, py = ny + (ty - ny) * m;
+  $('#stage').style.transform = `translate(${px - ANCHOR.x * k}px,${py - ANCHOR.y * k}px) scale(${k})`;
+}
+
+/* ───────────────────────── controls ───────────────────────── */
+const scrub = $('#scrub');
+function syncPlay() { $('#bPlay').textContent = playing ? 'Pause' : 'Play'; }
+function setSpeed(s) { speed = s; document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', +b.dataset.s === s)); }
+function bindRange(id, out, fmt, fn) {
+  const r = $(id), o = $(out);
+  const upd = () => { o.textContent = fmt(+r.value); fn(+r.value); };
+  r.addEventListener('input', upd); upd();
+}
+$('#bPlay').onclick = () => { playing = !playing; syncPlay(); };
+$('#bReplay').onclick = replay;
+$('#bIn').onclick = () => { playing = true; syncPlay(); doUnfold(); };
+$('#bOut').onclick = () => { playing = true; syncPlay(); doFold(); };
+$('#cLoop').onchange = e => { loop = e.target.checked; };
+$('#cReduced').onchange = e => { reduced = e.target.checked; };
+document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => setSpeed(+b.dataset.s));
+bindRange('#rTin', '#oTin', v => v.toFixed(2), v => tempoIn = v);
+bindRange('#rTout', '#oTout', v => v.toFixed(2), v => tempoOut = v);
+bindRange('#rHold', '#oHold', v => (v / 1000).toFixed(1) + 's', v => hold = v);
+bindRange('#rZoom', '#oZoom', v => v.toFixed(1) + '×', v => { zoom = v; fit(); });
+$('#sBg').onchange = e => { $('#stage').className = 'bg-' + e.target.value; };
+let scrubbing = false;
+scrub.addEventListener('pointerdown', () => scrubbing = true);
+addEventListener('pointerup', () => scrubbing = false);
+scrub.addEventListener('input', () => { mode = 'seq'; playing = false; syncPlay(); ts = +scrub.value; });
+// clicked buttons and checkboxes give focus back, so Space and the arrows stay with the prototype
+document.addEventListener('click', e => { const c = e.target.closest('#dbg button, #dbg input[type=checkbox]'); if (c) c.blur(); });
+
+const fields = ['title', 'pre', 'key', 'post'], inputs = {title: $('#iTitle'), pre: $('#iPre'), key: $('#iKey'), post: $('#iPost')};
+function loadPreset(i) { const p = PRESETS[i]; fields.forEach(f => inputs[f].value = p[f]); setMessage(p); }
+$('#sPreset').onchange = e => loadPreset(+e.target.value);
+fields.forEach(f => inputs[f].addEventListener('input', () => setMessage(Object.fromEntries(fields.map(g => [g, inputs[g].value])))));
+
+addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text], select, input[type=range]:not(#scrub)')) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); playing = true; syncPlay(); toManual(); (isOpening() ? doFold : doUnfold)(); }
+  else if (k === 'r') replay();
+  else if (k === 'p') { playing = !playing; syncPlay(); }
+  else if (k === 'arrowright' || k === 'arrowleft') {
+    e.preventDefault(); playing = false; syncPlay();
+    const step = (e.shiftKey ? 100 : 1000 / 60) * (k === 'arrowright' ? 1 : -1);
+    if (mode === 'seq') ts = clamp(ts + step, 0, total() + GAP);
+    else if (man.phase === 'in' || man.phase === 'out') man.t = Math.max(0, man.t + step / (man.phase === 'in' ? tempoIn : tempoOut));
+  }
+  else if (k >= '1' && k <= '4') setSpeed([1, .5, .25, .1][+k - 1]);
+  else if (k === 'c') toast.classList.add('hidden-ab');
+  else if (k === 'd' || k === '`') { document.body.classList.toggle('hide-ui'); fit(); }
+});
+addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') toast.classList.remove('hidden-ab'); });
+addEventListener('resize', () => { buildStrip(); fit(); });
+
+document.fonts.ready.then(() => {
+  calibrate();
+  loadPreset(0);
+  buildStrip();
+  fit();
+  requestAnimationFrame(t => { last = t; frame(t); });
+});
+</script>
+</body>
+</html>
