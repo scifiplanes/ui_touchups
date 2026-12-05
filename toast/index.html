@@ -8,6 +8,7 @@
   :root{
     --ivory: rgb(239,230,208);
     --line: rgba(240,214,188,.55);
+    --line-rgb: rgb(240,214,188);  /* same colour, opaque: crosses take their .55 as element opacity */
     --rail: rgba(240,214,188,.42);
     --edge: rgb(255,238,218);
     --orange: rgb(255,104,40);
@@ -37,7 +38,8 @@
   .rail i{position:absolute;height:1px;width:9px;background:var(--rail)}
   .rail.l i{right:1px} .rail.r i{left:1px}
   .cross{width:11px;height:11px;margin:-5.5px 0 0 -5.5px}   /* arms centred on the cross's point, like every other 1 px line */
-  .cross::before,.cross::after{content:"";position:absolute;background:var(--line)}
+  /* arms are opaque and the cross carries the alpha, so the crossing point isn't drawn twice as bright */
+  .cross::before,.cross::after{content:"";position:absolute;background:var(--line-rgb)}
   .cross::before{left:0;top:5px;width:11px;height:1px}
   .cross::after{left:5px;top:0;width:1px;height:11px}
 
@@ -251,7 +253,6 @@ function foldState(t, S) {
     ox: S.ox * (1 - E.inOutCubic(P(t, FLD, 'x'))),
     edgeA: Math.max(S.edgeA, .9 * clamp((t - y.a) / 50)) * blip,
     frameA: S.frameA * blip,
-    point: true,
   };
 }
 const HIDDEN = {...OPEN, alpha: 0};
@@ -318,10 +319,10 @@ function render(s) {
   panel.style.clipPath = `inset(${H/2 - hh}px ${W/2 - hw}px)`;
   panel.style.opacity = s.oy > 0 && s.ox > 0 ? 1 : 0;
 
-  // scan edges ride the panel's top and bottom; a point survives at full collapse
-  const ew = Math.max(2 * hw, s.point ? 1.5 : 0);
+  // scan edges ride the panel's top and bottom; at zero height only one is drawn, so the line isn't doubled
+  const ew = 2 * hw;
   for (const [el, y] of [[et, -hh - .5], [eb, hh - .5]]) {
-    el.style.transform = `translate(${-ew/2}px,${y}px)`; el.style.width = ew + 'px'; el.style.opacity = s.edgeA;
+    el.style.transform = `translate(${-ew/2}px,${y}px)`; el.style.width = ew + 'px'; el.style.opacity = el === eb && hh < .5 ? 0 : s.edgeA;
   }
   const rx = hw + G.rail;
   railL.style.transform = `translate(${-rx - 1}px,${-hh}px)`; railR.style.transform = `translate(${rx}px,${-hh}px)`;
@@ -330,7 +331,13 @@ function render(s) {
   for (const r of [railL, railR]) { r.style.height = 2 * hh + 'px'; r.style.opacity = railA; r.firstChild.style.top = hh - .5 + 'px'; r.firstChild.style.width = 9 * s.tick + 'px'; }
   // collapsed, the four crosses coincide as a single +; they split in pairs, sideways then vertically
   const cx = hw + G.cross * clamp(s.ox * 4), cy = hh + G.cross * clamp(s.oy * 4);
-  [[-cx, -cy], [cx, -cy], [-cx, cy], [cx, cy]].forEach(([x, y], i) => { crosses[i].style.transform = `translate(${x}px,${y}px)`; crosses[i].style.opacity = s.frameA; });
+  // crosses sitting on top of each other are drawn once, so the single + and the pair aren't brighter than a corner
+  const mergedX = cx < .5, mergedY = cy < .5;
+  [[-cx, -cy], [cx, -cy], [-cx, cy], [cx, cy]].forEach(([x, y], i) => {
+    const hidden = (mergedX && i % 2) || (mergedY && i > 1);
+    crosses[i].style.transform = `translate(${x}px,${y}px)`;
+    crosses[i].style.opacity = hidden ? 0 : .55 * s.frameA;
+  });
 
   // dot grid, centre-out with a little flicker on arrival
   const q = Math.floor(s.t / 30);
