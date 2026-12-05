@@ -20,16 +20,13 @@
   }
   html,body{margin:0;height:100%;background:#140b07;overflow:hidden;font-family:var(--disket);color:var(--ui-fg);-webkit-font-smoothing:antialiased}
 
-  /* ── stage: a 960 × 480 crop of the reference screenshot, at its own pixel scale ── */
+  /* ── stage: a crop of the variant's reference screenshot, at its own pixel scale (size and image set per variant) ── */
   #view{position:fixed;inset:0;overflow:hidden}
-  #stage{position:absolute;left:0;top:0;width:960px;height:480px;transform-origin:0 0;background:#9a5733 center/100% 100% no-repeat}
-  #stage.bg-clean{background-image:url(ref-clean.webp)}
-  #stage.bg-original{background-image:url(ref.webp)}
-  #stage.bg-flat{background:radial-gradient(ellipse at 50% 40%,#b8693c 0%,#8e4a29 55%,#6b3519 100%)}
+  #stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#9a5733 center/100% 100% no-repeat}
 
-  /* ── toast: every child is positioned from the toast's centre (0,0) ── */
-  #toast{position:absolute;left:480.3px;top:182.5px;width:0;height:0}
-  #toast.hidden-ab{visibility:hidden}
+  /* ── toast: every child is positioned from the toast's anchor (0,0): its centre, or the panel's left edge for left-docked toasts ── */
+  #toast{position:absolute;width:0;height:0}
+  #toast.hidden-ab{opacity:0!important}   /* not visibility: the text spans set their own */
   #toast > *{position:absolute;left:0;top:0}
   .panel{background:rgba(14,6,1,.44);will-change:clip-path}
   .dot{position:absolute;width:1px;height:1px;background:rgb(240,220,200)}
@@ -43,9 +40,26 @@
   .cross::before{left:0;top:5px;width:11px;height:1px}
   .cross::after{left:5px;top:0;width:1px;height:11px}
 
+  /* docked edge: the left rail becomes a [ bracket whose arms sit on the crosses' line and end under the crosses' centre */
+  .rail.bracket::before,.rail.bracket::after{content:"";position:absolute;left:0;height:1px;width:var(--arm,5.9px);background:var(--rail)}
+  .rail.bracket::before{top:0} .rail.bracket::after{bottom:0}
+  .rail.bracket i{display:none}
+
   .row1{display:flex;align-items:center;gap:8.6px;white-space:nowrap;transform:translate(-50%,-50%);top:-6.5px!important}
   .row1 svg{width:18px;height:18px;display:block}
-  .title{font-size:12px;line-height:1;color:rgba(222,216,210,.66);letter-spacing:var(--title-ls,0)}
+  .tcol{display:flex;flex-direction:column;gap:6px}
+  .title{font-size:var(--title-fs,12px);line-height:1;color:rgba(222,216,210,.66);letter-spacing:var(--title-ls,0)}
+  .item{display:none;font-family:var(--mono);font-size:9.4px;line-height:1;color:rgba(222,210,198,.6);letter-spacing:var(--sub-ls,0)}
+  .row1 .ic-module{display:none}
+
+  /* left-docked variant: icon, then title over item name, then the key hint; all left-aligned */
+  .v-left .row1{transform:none;left:12px!important;top:-23.5px!important;align-items:flex-start;gap:12px}
+  .v-left .row1 svg{width:20px;height:20px}
+  .v-left .row1 .ic-ready{display:none} .v-left .row1 .ic-module{display:block}
+  .v-left .title{color:rgba(232,226,218,.8)}
+  .v-left .item{display:block}
+  .v-left .sub{transform:none;left:44px!important;top:7.5px!important}
+  .v-left .key{margin-left:0}
   .sub{font-family:var(--mono);font-size:9.4px;line-height:1;color:rgba(222,210,198,.44);white-space:nowrap;transform:translate(-50%,-50%);top:19px!important;letter-spacing:var(--sub-ls,0)}
   .ch{display:inline-block;white-space:pre}
   .ch.cur{background:rgba(239,230,208,.45);color:transparent}
@@ -90,14 +104,21 @@
 </head>
 <body>
 <div id="view">
-  <div id="stage" class="bg-clean">
+  <div id="stage">
     <div id="toast" aria-live="polite">
       <div class="panel"></div>
       <div class="edge et"></div><div class="edge eb"></div>
       <div class="rail l"><i></i></div><div class="rail r"><i></i></div>
       <div class="cross"></div><div class="cross"></div><div class="cross"></div><div class="cross"></div>
       <div class="row1">
-        <svg viewBox="0 0 18 18" aria-hidden="true">
+        <svg class="ic-module" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M5 7.5V3.5h8l2 2v2" fill="none" stroke="#bdb6ae"/>
+          <rect x="2.5" y="7.5" width="15" height="8" fill="rgba(20,14,10,.5)" stroke="#d8d2ca"/>
+          <rect x="5" y="9.5" width="10" height="3.5" fill="#8f8880"/>
+          <path d="M5 15.5V18.5h10v-3" fill="#f2eee8"/>
+          <rect x="16.5" y="1" width="2.6" height="2.6" fill="none" stroke="#9c958e" stroke-width=".8"/>
+        </svg>
+        <svg class="ic-ready" viewBox="0 0 18 18" aria-hidden="true">
           <polygon points="1,11.2 8,14.6 8,16.6 1,13.2" fill="#3a3430"/>
           <polygon points="8,14.6 17,10.8 17,12.8 8,16.6" fill="#26211e"/>
           <polygon points="1,8 8,11.4 8,13.2 1,9.8" fill="#9b948d"/>
@@ -105,7 +126,7 @@
           <polygon points="1,8 10,4.2 17,7.6 8,11.4" fill="#f6f3ee"/>
           <polygon points="1,5 10,1.2 17,4.6 8,8.4" fill="rgba(214,208,202,.62)"/>
         </svg>
-        <span class="title"></span>
+        <div class="tcol"><span class="title"></span><span class="item"></span></div>
       </div>
       <div class="sub"></div>
     </div>
@@ -114,7 +135,11 @@
 
 <div id="dbg">
   <h1>HUD TOAST · FOLD / UNFOLD</h1>
-  <div class="btns">
+  <select id="sVariant" aria-label="Toast">
+    <option value="ready">Refinery ready (centred)</option>
+    <option value="module">Module ready to print (left-docked)</option>
+  </select>
+  <div class="btns" style="margin-top:8px">
     <button id="bPlay">Pause</button>
     <button id="bReplay">Replay</button>
     <button id="bIn">Unfold</button>
@@ -142,12 +167,9 @@
   </select>
 
   <h2>MESSAGE</h2>
-  <select id="sPreset" aria-label="Preset">
-    <option value="0">Refinery ready (reference)</option>
-    <option value="1">Print complete (sample)</option>
-    <option value="2">Long title (sample)</option>
-  </select>
+  <select id="sPreset" aria-label="Preset"></select>
   <input type="text" id="iTitle" aria-label="Title">
+  <input type="text" id="iItem" aria-label="Item name">
   <input type="text" id="iPre" aria-label="Hint, before key">
   <input type="text" id="iKey" aria-label="Key">
   <input type="text" id="iPost" aria-label="Hint, after key">
@@ -171,14 +193,39 @@
 <script>
 /* ───────────────────────── geometry (reference screenshot pixels) ───────────────────────── */
 const G = {
-  W: 195.4, H: 59,        // panel
   cross: 6,               // corner crosses sit this far outside the panel corners
   rail: 10.4,             // side rails sit this far outside the panel
   grid: 20.9,             // dot grid pitch
   gridInset: 3.4,         // first column from the panel edge
   pad: 20,                // min horizontal padding around the content (panel grows for long text)
-  titleAdv: 8, titleFS: 12, subAdv: 5.3, subFS: 9.4,   // glyph advances measured from the reference
+  subAdv: 5.3, subFS: 9.4,   // hint glyph advance measured from the references (same in both)
 };
+
+/* Each toast variant: its reference crop, where it's anchored, panel size and type.
+   ax is where the anchor sits across the panel: .5 = centre (unfolds both ways), 0 = left edge (unfolds rightward). */
+const VARIANTS = {
+  ready: {
+    img: 'ref', stage: {w: 960, h: 480}, anchor: {x: 480.3, y: 182.5}, ax: .5,
+    W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false,
+    presets: [
+      {name: 'Refinery ready (reference)', title: 'READY', item: '', pre: 'Press', key: 'ALT-I', post: 'to view refinery'},
+      {name: 'Print complete (sample)', title: 'PRINTED', item: '', pre: 'Press', key: 'F5', post: 'to open the Emergency Printer'},
+      {name: 'Long title (sample)', title: 'LEAP DRIVE ONLINE', item: '', pre: 'Hold', key: 'SPACE', post: 'to leap'},
+    ],
+  },
+  // docked under the Objectives panel: the panel lines up with the objective card (x 33), so the left bracket lands on the header's edge (x 22.6).
+  // dock: the left side is a [ bracket instead of crosses, and the rails have no ticks
+  module: {
+    img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
+    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true,
+    presets: [
+      {name: 'Module ready to print (reference)', title: 'MODULE READY TO PRINT', item: 'Leap', pre: '', key: 'F5', post: 'Open printer'},
+      {name: 'Long item name (sample)', title: 'MODULE READY TO PRINT', item: 'Portable Refinery Mk II', pre: '', key: 'F5', post: 'Open printer'},
+      {name: 'Different action (sample)', title: 'SCHEMA UNLOCKED', item: 'Bloom', pre: '', key: 'T', post: 'Track schema'},
+    ],
+  },
+};
+let V = VARIANTS.ready;
 
 /* ───────────────────────── motion spec: one table drives the render and the strip ───────────────────────── */
 const UNF = [
@@ -261,19 +308,15 @@ const HIDDEN = {...OPEN, alpha: 0};
 const $ = s => document.querySelector(s);
 const toast = $('#toast'), panel = $('.panel'), et = $('.et'), eb = $('.eb');
 const railL = $('.rail.l'), railR = $('.rail.r'), crosses = [...document.querySelectorAll('.cross')];
-const row1 = $('.row1'), titleEl = $('.title'), subEl = $('.sub'), iconEl = $('.row1 svg');
-let W = G.W, H = G.H, dots = [], titleSpans = [], subSpans = [], keyEl = null, keyStart = 0, titleText = '';
+const row1 = $('.row1'), titleEl = $('.title'), itemEl = $('.item'), subEl = $('.sub'), iconEls = [...document.querySelectorAll('.row1 svg')];
+let W = V.W, H = V.H, dots = [], titleSpans = [], itemSpans = [], subSpans = [], keyEl = null, keyStart = 0, titleText = '', itemText = '';
 
-const PRESETS = [
-  {title:'READY',           pre:'Press', key:'ALT-I', post:'to view refinery'},
-  {title:'PRINTED',         pre:'Press', key:'F5',    post:'to open the Emergency Printer'},
-  {title:'LEAP DRIVE ONLINE', pre:'Hold', key:'SPACE', post:'to leap'},
-];
-
+const spansFor = (txt, parent) => { parent.textContent = ''; return [...txt].map(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; parent.appendChild(s); return s; }); };
 function setMessage(m) {
   titleText = m.title.toUpperCase();
-  titleEl.textContent = '';
-  titleSpans = [...titleText].map(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; titleEl.appendChild(s); return s; });
+  titleSpans = spansFor(titleText, titleEl);
+  itemText = V.layout === 'left' ? m.item : '';
+  itemSpans = spansFor(itemText, itemEl);
   subEl.textContent = ''; subSpans = [];
   const add = (txt, parent) => [...txt].forEach(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; s.dataset.c = c; parent.appendChild(s); subSpans.push(s); });
   add(m.pre, subEl);
@@ -284,9 +327,14 @@ function setMessage(m) {
 }
 
 function layout() {
-  const cw = Math.max(row1.offsetWidth, subEl.offsetWidth);
-  W = Math.max(G.W, cw + 2 * G.pad);
-  panel.style.cssText = `left:${-W/2}px;top:${-H/2}px;width:${W}px;height:${H}px`;
+  H = V.H;
+  if (V.layout === 'left') {      // content starts at fixed insets; keep at least 16 px clear on the right
+    const right = Math.max(12 + row1.offsetWidth, 44 + subEl.offsetWidth);
+    W = Math.max(V.W, right + 16);
+  } else {
+    W = Math.max(V.W, Math.max(row1.offsetWidth, subEl.offsetWidth) + 2 * G.pad);
+  }
+  panel.style.cssText = `left:${-V.ax * W}px;top:${-H/2}px;width:${W}px;height:${H}px`;
   dots.forEach(d => d.remove());
   const cols = Math.floor((W - 2 * G.gridInset) / G.grid) + 1;
   dots = [];
@@ -294,7 +342,8 @@ function layout() {
     const d = document.createElement('div'); d.className = 'dot';
     const x = (i - (cols - 1) / 2) * G.grid + W / 2, y = (j - 1) * G.grid + H / 2;
     d.style.left = x + 'px'; d.style.top = y + 'px';
-    d._thr = .75 * Math.abs(x - W / 2) / (W / 2) + .25 * hash(i, j);
+    // dots arrive outward from the anchor: centre-out for centred toasts, left-to-right for docked ones
+    d._thr = .75 * Math.abs(x - V.ax * W) / (W * Math.max(V.ax, 1 - V.ax)) + .25 * hash(i, j);
     d._i = i * 7 + j;
     panel.appendChild(d); dots.push(d);
   }
@@ -308,33 +357,38 @@ function calibrate() {
     probe.textContent = 'MMMMMMMMMM'; document.body.appendChild(probe);
     const w = probe.getBoundingClientRect().width / 1000; probe.remove(); return w;
   };
-  document.documentElement.style.setProperty('--title-ls', (G.titleAdv - G.titleFS * em('var(--disket)')).toFixed(3) + 'px');
+  document.documentElement.style.setProperty('--title-fs', V.titleFS + 'px');
+  document.documentElement.style.setProperty('--title-ls', (V.titleAdv - V.titleFS * em('var(--disket)')).toFixed(3) + 'px');
   document.documentElement.style.setProperty('--sub-ls', (G.subAdv - G.subFS * em('var(--mono)')).toFixed(3) + 'px');
 }
 
 const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%&*+/<>=?';
 function render(s) {
   toast.style.opacity = s.alpha;
-  const hw = s.ox * W / 2, hh = s.oy * H / 2;
-  panel.style.clipPath = `inset(${H/2 - hh}px ${W/2 - hw}px)`;
+  // the open part of the panel spans L..R around the anchor; a centred toast opens both ways, a docked one only rightward
+  const L = -V.ax * W * s.ox, R = (1 - V.ax) * W * s.ox, hh = s.oy * H / 2;
+  panel.style.clipPath = `inset(${H/2 - hh}px ${(1 - V.ax) * W * (1 - s.ox)}px ${H/2 - hh}px ${V.ax * W * (1 - s.ox)}px)`;
   panel.style.opacity = s.oy > 0 && s.ox > 0 ? 1 : 0;
 
   // scan edges ride the panel's top and bottom; at zero height only one is drawn, so the line isn't doubled
-  const ew = 2 * hw;
+  const ew = R - L;
   for (const [el, y] of [[et, -hh - .5], [eb, hh - .5]]) {
-    el.style.transform = `translate(${-ew/2}px,${y}px)`; el.style.width = ew + 'px'; el.style.opacity = el === eb && hh < .5 ? 0 : s.edgeA;
+    el.style.transform = `translate(${L}px,${y}px)`; el.style.width = ew + 'px'; el.style.opacity = el === eb && hh < .5 ? 0 : s.edgeA;
   }
-  const rx = hw + G.rail;
-  railL.style.transform = `translate(${-rx - 1}px,${-hh}px)`; railR.style.transform = `translate(${rx}px,${-hh}px)`;
+  // a docked toast's left rail is a bracket that reaches up and down to the crosses' line (cy, computed below)
+  const cyB = hh + G.cross * clamp(s.oy * 4), lt = V.dock ? cyB + .5 : hh;
+  railL.style.transform = `translate(${L - G.rail - 1}px,${-lt}px)`; railR.style.transform = `translate(${R + G.rail}px,${-hh}px)`;
   // rails and their ticks wait for the vertical opening
   const railA = s.frameA * clamp((s.oy - .15) / .35);
-  for (const r of [railL, railR]) { r.style.height = 2 * hh + 'px'; r.style.opacity = railA; r.firstChild.style.top = hh - .5 + 'px'; r.firstChild.style.width = 9 * s.tick + 'px'; }
+  railL.style.height = 2 * lt + 'px'; railR.style.height = 2 * hh + 'px';
+  for (const r of [railL, railR]) { r.style.opacity = railA; r.firstChild.style.top = hh - .5 + 'px'; r.firstChild.style.width = (V.dock ? 0 : 9 * s.tick) + 'px'; }
   // collapsed, the four crosses coincide as a single +; they split in pairs, sideways then vertically
-  const cx = hw + G.cross * clamp(s.ox * 4), cy = hh + G.cross * clamp(s.oy * 4);
+  const co = G.cross * clamp(s.ox * 4), xl = L - co, xr = R + co, cy = hh + G.cross * clamp(s.oy * 4);
   // crosses sitting on top of each other are drawn once, so the single + and the pair aren't brighter than a corner
-  const mergedX = cx < .5, mergedY = cy < .5;
-  [[-cx, -cy], [cx, -cy], [-cx, cy], [cx, cy]].forEach(([x, y], i) => {
-    const hidden = (mergedX && i % 2) || (mergedY && i > 1);
+  const mergedX = xr - xl < .5, mergedY = cy < .5;
+  [[xl, -cy], [xr, -cy], [xl, cy], [xr, cy]].forEach(([x, y], i) => {
+    // docked: no left crosses (the bracket takes their place), so a merged pair shows its right cross
+    const hidden = V.dock ? (i % 2 === 0 || (mergedY && i > 1)) : ((mergedX && i % 2) || (mergedY && i > 1));
     crosses[i].style.transform = `translate(${x}px,${y}px)`;
     crosses[i].style.opacity = hidden ? 0 : .55 * s.frameA;
   });
@@ -347,19 +401,24 @@ function render(s) {
   }
 
   row1.style.opacity = subEl.style.opacity = s.content;
-  iconEl.style.opacity = s.icon;
+  iconEls.forEach(el => el.style.opacity = s.icon);
 
-  // title: locked glyphs, a short run of scrambled ones ahead of the lock
-  const n = titleSpans.length, locked = Math.floor(s.title * n + 1e-6), sq = Math.floor(s.t / 35);
-  titleSpans.forEach((sp, i) => {
-    let c = titleText[i], vis = true;
-    if (i >= locked) {
-      if (s.titleOn && i < locked + 3 && c !== ' ') c = GLYPHS[Math.floor(hash(i + 3, sq) * GLYPHS.length)];
-      else vis = false;
-    }
-    if (sp.textContent !== c) sp.textContent = c;
-    sp.style.visibility = vis ? 'visible' : 'hidden';
-  });
+  // title (and the item name under it): locked glyphs, a short run of scrambled ones ahead of the lock
+  const sq = Math.floor(s.t / 35);
+  const decode = (spans, text, p, seed) => {
+    const locked = Math.floor(p * spans.length + 1e-6);
+    spans.forEach((sp, i) => {
+      let c = text[i], vis = true;
+      if (i >= locked) {
+        if (s.titleOn && p > 0 && i < locked + 3 && c !== ' ') c = GLYPHS[Math.floor(hash(i + seed, sq) * GLYPHS.length)];
+        else vis = false;
+      }
+      if (sp.textContent !== c) sp.textContent = c;
+      sp.style.visibility = vis ? 'visible' : 'hidden';
+    });
+  };
+  decode(titleSpans, titleText, s.title, 3);
+  decode(itemSpans, itemText, clamp(s.title * 1.25 - .25), 41);   // the item trails the title by a quarter of its decode
 
   // hint: types on with a block cursor
   const m = s.sub * subSpans.length, mi = Math.floor(m);
@@ -501,16 +560,39 @@ function updateStrip() {
 
 /* ───────────────────────── view ───────────────────────── */
 let zoom = 3.2;
-const STAGE = {w: 960, h: 480}, ANCHOR = {x: 480.3, y: 182.5};
 function fit() {
-  const vw = innerWidth, vh = innerHeight;
-  const f = Math.min(vw / STAGE.w, vh / STAGE.h), k = f * zoom;
-  const nx = (vw - STAGE.w * f) / 2 + ANCHOR.x * f, ny = (vh - STAGE.h * f) / 2 + ANCHOR.y * f;
+  const S = V.stage, vw = innerWidth, vh = innerHeight;
+  const FOCUS = {x: V.anchor.x + (.5 - V.ax) * W, y: V.anchor.y};   // zoom in on the panel's centre
+  // zoom is relative to the whole 2000 × 1011 screenshot fitted to the window, so both crops read at the same size;
+  // it never goes below fitting the crop itself
+  const f = Math.min(vw / S.w, vh / S.h), k = Math.max(f, Math.min(vw / 2000, vh / 1011) * zoom);
+  const nx = (vw - S.w * f) / 2 + FOCUS.x * f, ny = (vh - S.h * f) / 2 + FOCUS.y * f;
   const uiHidden = document.body.classList.contains('hide-ui');
   const tx = uiHidden ? vw / 2 : (vw - 280) / 2, ty = uiHidden ? vh / 2 : (vh - $('#strip').offsetHeight - 24) / 2;
-  const m = clamp(zoom - 1);
+  const m = clamp((k / f - 1) * 4);   // fitted: crop centred; from 1.25× the fit on, the toast is centred
   const px = nx + (tx - nx) * m, py = ny + (ty - ny) * m;
-  $('#stage').style.transform = `translate(${px - ANCHOR.x * k}px,${py - ANCHOR.y * k}px) scale(${k})`;
+  $('#stage').style.transform = `translate(${px - FOCUS.x * k}px,${py - FOCUS.y * k}px) scale(${k})`;
+}
+let bgMode = 'clean';
+function setBg() {
+  const st = $('#stage').style;
+  st.background = bgMode === 'flat'
+    ? 'radial-gradient(ellipse at 50% 40%,#b8693c 0%,#8e4a29 55%,#6b3519 100%)'
+    : `#9a5733 url(${V.img}${bgMode === 'clean' ? '-clean' : ''}.webp) center/100% 100% no-repeat`;
+}
+function setVariant(key) {
+  V = VARIANTS[key] || VARIANTS.ready;
+  $('#sVariant').value = key in VARIANTS ? key : 'ready';
+  toast.classList.toggle('v-left', V.layout === 'left');
+  toast.style.left = V.anchor.x + 'px'; toast.style.top = V.anchor.y + 'px';
+  railL.classList.toggle('bracket', V.dock);
+  // arm runs from the rail's outer edge to the crosses' centre line, inclusive
+  document.documentElement.style.setProperty('--arm', (G.rail + 1 - G.cross + .5) + 'px');
+  const st = $('#stage').style; st.width = V.stage.w + 'px'; st.height = V.stage.h + 'px';
+  $('#sPreset').innerHTML = V.presets.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
+  $('#iItem').style.display = V.layout === 'left' ? '' : 'none';
+  calibrate(); setBg(); loadPreset(0); fit();
+  const u = new URL(location); u.searchParams.set('v', key); history.replaceState(null, '', u);
 }
 
 /* ───────────────────────── controls ───────────────────────── */
@@ -533,7 +615,8 @@ bindRange('#rTin', '#oTin', v => v.toFixed(2), v => tempoIn = v);
 bindRange('#rTout', '#oTout', v => v.toFixed(2), v => tempoOut = v);
 bindRange('#rHold', '#oHold', v => (v / 1000).toFixed(1) + 's', v => hold = v);
 bindRange('#rZoom', '#oZoom', v => v.toFixed(1) + '×', v => { zoom = v; fit(); });
-$('#sBg').onchange = e => { $('#stage').className = 'bg-' + e.target.value; };
+$('#sBg').onchange = e => { bgMode = e.target.value; setBg(); };
+$('#sVariant').onchange = e => setVariant(e.target.value);
 let scrubbing = false;
 scrub.addEventListener('pointerdown', () => scrubbing = true);
 addEventListener('pointerup', () => scrubbing = false);
@@ -541,8 +624,8 @@ scrub.addEventListener('input', () => { mode = 'seq'; playing = false; syncPlay(
 // clicked buttons and checkboxes give focus back, so Space and the arrows stay with the prototype
 document.addEventListener('click', e => { const c = e.target.closest('#dbg button, #dbg input[type=checkbox]'); if (c) c.blur(); });
 
-const fields = ['title', 'pre', 'key', 'post'], inputs = {title: $('#iTitle'), pre: $('#iPre'), key: $('#iKey'), post: $('#iPost')};
-function loadPreset(i) { const p = PRESETS[i]; fields.forEach(f => inputs[f].value = p[f]); setMessage(p); }
+const fields = ['title', 'item', 'pre', 'key', 'post'], inputs = {title: $('#iTitle'), item: $('#iItem'), pre: $('#iPre'), key: $('#iKey'), post: $('#iPost')};
+function loadPreset(i) { const p = V.presets[i]; fields.forEach(f => inputs[f].value = p[f]); setMessage(p); fit(); }
 $('#sPreset').onchange = e => loadPreset(+e.target.value);
 fields.forEach(f => inputs[f].addEventListener('input', () => setMessage(Object.fromEntries(fields.map(g => [g, inputs[g].value])))));
 
@@ -566,10 +649,8 @@ addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') toast.classLis
 addEventListener('resize', () => { buildStrip(); fit(); });
 
 document.fonts.ready.then(() => {
-  calibrate();
-  loadPreset(0);
   buildStrip();
-  fit();
+  setVariant(new URLSearchParams(location.search).get('v') || 'ready');
   requestAnimationFrame(t => { last = t; frame(t); });
 });
 </script>

@@ -5,7 +5,23 @@ A notification toast for the in-flight HUD and how it opens and closes. It is ba
 ## Run
 Serve the repo root (for example `python3 -m http.server 8000`) and open http://localhost:8000/toast/, or open `index.html` directly.
 
-## Anatomy
+## Variants
+Pick the variant in the panel, or open the page with `?v=ready` or `?v=module`. Both use the same frame, motion and timing tables.
+
+| Variant | |
+|---|---|
+| `ready` | The refinery **READY** toast, centred in the HUD. It unfolds outward both ways from its centre |
+| `module` | **MODULE READY TO PRINT**, a redesign of the left-docked toast in the second reference shot. It unfolds rightward from its left edge |
+
+### Module ready to print
+The original was an opaque black card with an orange bar down its left edge. The redesign keeps that card's content and puts it in the READY toast's frame, with its docked side marked by a bracket:
+- **Position.** The panel lines up with the Objectives card above it (x 33 to 262). The left bracket then falls on the Objectives header's edge (x 22.6), where the original orange bar was.
+- **Frame.** On the left, a `[` bracket replaces the crosses. Its upright is the left rail, 10.4 px outside the panel, the mirror of the right rail. It reaches 6 px past the panel's top and bottom, and its 1 px arms sit on the same line as the right crosses' horizontal arms. The arms stop on the column where a left cross would be centred, 6 px outside the panel. On the right, the crosses and rail are as on READY. Neither rail has a tick.
+- **Panel.** 229 × 65, with the same 44 % black fill and dot grid as READY. It grows to the right for longer text.
+- **Content.** Everything is left-aligned. The 20 px printer icon sits 12 px from the panel's left edge. The title in Disket Mono (11 px, 7.1 px advance) and the item name in mono (9.4 px) start 44 px in. The key hint sits below them.
+- **Motion.** It uses the READY timings, anchored at the docked edge. A single + appears there and runs rightward, drawing the scan line. It then splits into the right-hand corner crosses as the panel opens, and the bracket fades in with the vertical opening. The dot grid fills in from left to right, and the item name decodes just behind the title. The fold reverses all of this, and the + runs back to the docked edge before it blinks off.
+
+## Anatomy (ready)
 All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, and the backgrounds here are a 960 × 480 crop of it at the same scale.
 
 | Part | Spec |
@@ -68,3 +84,4 @@ The panel also has tempo multipliers for the unfold and the fold, the hold time,
 | `fonts.css` | Disket Mono, embedded |
 | `ref.webp` | Crop of the reference screenshot around the toast, including the original toast and the red annotation |
 | `ref-clean.webp` | The same crop with the toast and annotation painted out, used as the default background |
+| `module-ref.webp`, `module-ref-clean.webp` | The same pair for the module toast: a 720 × 480 crop around it, taken from the second reference shot |
