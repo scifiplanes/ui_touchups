@@ -36,7 +36,7 @@ This variant follows the NETWORK DIAGNOSTICS / OFFLINE alert, simplified. Sizes 
 - **Colour.** The HUD's warning colour is BSOD blue, rgb(23, 38, 199). As in the rest of the HUD it's a fill under light text, rgb(221, 225, 245), never a text colour, because blue text doesn't read on the dark rock. The chevron strips and the status chip use it, as does the × that seeds the motion. The rule and first line stay neutral.
 - **Scrim.** A 55 % black scrim fills the space between the chevrons so the alert reads on bright sky. With white text it measures about 6:1 over the brightest sky in the reference. Its slanted sides run parallel to the strips and reach halfway under them, along their centre line. Its top and bottom are set in from the strips' ends by half a strip width, so the ends overlap it by half as well (`OVERLAP` in `index.html`). Across the gap between a chevron's two halves it has a short vertical edge rather than a point. It carries a padding grid at the other toasts' pitch, but made of tiny × marks (2.5 px across, about 1.5 px at the other toasts' scale) instead of dots. The grid fills in from the centre outward.
 - **Fit.** If the text is wider than the reference, the rule grows to clear it by 10 px, and the chevron tips sit 36 px beyond the rule (60 px at the reference's size).
-- **Motion.** It uses the same timing table, mapped to this shape. A single blue × blinks on at the centre. The rule draws outward from it, the × fades as the rule grows, and the chevron tips slide out from the centre. Each chevron half then draws along its diagonal from the tip, and the scrim opens with them. The × grid fills in, and the first line decodes. Then the status chip flickers on and the status types into it. The fold runs in reverse: the rule shrinks back to the ×, which blinks off. The strip relabels its rows for this variant and leaves out the icon and side-line rows, which this variant doesn't have.
+- **Motion.** It uses the same timing table, mapped to this shape. A single blue × blinks on at the centre. The rule draws outward from it, the × fades as the rule grows, and the chevron tips slide out from the centre. Each chevron half then draws along its diagonal from the tip, and the scrim opens with them. The × grid fills in, and the first line decodes. Then the status chip flickers on and the status types into it. Once typed, the status blinks twice: chip and text go off, on and off again in 60 ms steps (820–1000), then stay on. That stretches this variant's unfold to 1000 ms. The fold runs in reverse: the rule shrinks back to the ×, which blinks off. The strip relabels its rows for this variant and leaves out the icon and side-line rows, which this variant doesn't have.
 
 ## Anatomy (ready)
 All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, and the backgrounds here are a 960 × 480 crop of it at the same scale.
@@ -66,6 +66,7 @@ All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, a
 | Icon | 400–520 | stepped flicker |
 | Title decodes | 420–700 | 3 scrambled glyphs run ahead of the lock |
 | Hint types on | 500–760 | linear |
+| Status blinks twice (TARGET INVALID only) | 820–1000 | off, on, off, 60 ms each, then on |
 
 | Fold | ms | Easing |
 |---|---|---|

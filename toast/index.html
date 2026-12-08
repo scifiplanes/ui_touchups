@@ -239,7 +239,7 @@ const VARIANTS = {
   ready: {
     img: 'ref', stage: {w: 960, h: 480}, anchor: {x: 480.3, y: 182.5}, ax: .5,
     screen: {x: 1000.3, y: 296.5, scale: 1},   // where it sits on the full screen (screen.webp)
-    W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false,
+    W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false, skip: ['u.flash'],
     presets: [
       {name: 'Refinery ready (reference)', title: 'READY', item: '', pre: 'Press', key: 'ALT-I', post: 'to view refinery'},
       {name: 'Print complete (sample)', title: 'PRINTED', item: '', pre: 'Press', key: 'F5', post: 'to open the Emergency Printer'},
@@ -251,7 +251,7 @@ const VARIANTS = {
   module: {
     img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
     screen: {x: 30.5, y: 491.5, scale: 1},     // on screen.webp the Objectives card starts at x 30.5
-    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true,
+    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, skip: ['u.flash'],
     presets: [
       {name: 'Module ready to print (reference)', title: 'MODULE READY TO PRINT', item: 'Leap', pre: '', key: 'F5', post: 'Open printer'},
       {name: 'Long item name (sample)', title: 'MODULE READY TO PRINT', item: 'Portable Refinery Mk II', pre: '', key: 'F5', post: 'Open printer'},
@@ -266,7 +266,7 @@ const VARIANTS = {
     W: 345, H: 195, titleFS: 15, titleAdv: 12.5, layout: 'alert', dock: false,
     labels: {
       'u.blip': 'Single × blips on', 'u.x': 'Chevrons slide out, rule draws from the ×', 'u.y': 'Chevrons and scrim draw',
-      'u.edge': 'Rule glows, settles', 'u.grid': '× grid', 'u.title': 'Line 1 decodes', 'u.sub': 'Line 2 types on',
+      'u.edge': 'Rule glows, settles', 'u.grid': '× grid', 'u.title': 'Line 1 decodes', 'u.sub': 'Line 2 types on', 'u.flash': 'INVALID blinks twice',
       'f.content': 'Text flickers off', 'f.y': 'Chevrons and scrim retract',
       'f.x': 'Chevrons slide in, rule shrinks to the ×', 'f.blip': 'Single × blips off',
     },
@@ -300,6 +300,7 @@ const UNF = [
   {k:'icon',  a:400, b:520, ease:'steps',      label:'Icon flickers on'},
   {k:'title', a:420, b:700, ease:'decode',     label:'Title decodes'},
   {k:'sub',   a:500, b:760, ease:'linear',     label:'Hint types on'},
+  {k:'flash', a:820, b:1000, ease:'off/on/off, 60 each', label:'Status blinks twice'},   // alert only; skipped by the toasts
 ];
 const FLD = [
   {k:'content', a:0,   b:100, ease:'steps',      label:'Content flickers off'},
@@ -308,7 +309,12 @@ const FLD = [
   {k:'x',       a:200, b:360, ease:'inOutCubic', label:'Line shrinks to a point'},
   {k:'blip',    a:340, b:420, ease:'steps',      label:'Single + blips off'},
 ];
-const TU = Math.max(...UNF.map(s => s.b)), TF = Math.max(...FLD.map(s => s.b));
+// unfold/fold lengths: the latest segment a variant uses (a variant's skip list drops segments it doesn't have)
+let TU = 760, TF = 420;
+function timeline() {
+  const use = (T, pre) => T.filter(s => !(V.skip || []).includes(pre + s.k));
+  TU = Math.max(...use(UNF, 'u.').map(s => s.b)); TF = Math.max(...use(FLD, 'f.').map(s => s.b));
+}
 const GAP = 700;                       // empty time between looped takes
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -345,10 +351,11 @@ function unfoldState(t) {
     icon: on(P(t, UNF, 'icon'), PAT_ICON),
     title: P(t, UNF, 'title'), titleOn: t >= seg(UNF, 'title').a,
     sub: P(t, UNF, 'sub'),
+    flash: P(t, UNF, 'flash'),
     content: 1,
   };
 }
-const OPEN = {alpha:1, t:1e6, frameA:1, ox:1, oy:1, edgeA:0, tick:1, grid:1, icon:1, title:1, titleOn:true, sub:1, content:1};
+const OPEN = {alpha:1, t:1e6, frameA:1, ox:1, oy:1, edgeA:0, tick:1, grid:1, icon:1, title:1, titleOn:true, sub:1, flash:1, content:1};
 
 function foldState(t, S) {
   if (reduced) return {...S, alpha: S.alpha * (1 - clamp(t / 150))};
@@ -516,6 +523,8 @@ function render(s) {
   }
 
   row1.style.opacity = subEl.style.opacity = s.content;
+  // alert: once typed, the status (chip and text) blinks twice: off, on, off in 60 ms slices, then stays on
+  if (V.layout === 'alert' && s.flash > 0 && s.flash < 1 && Math.floor(s.flash * 3) % 2 === 0) subEl.style.opacity = 0;
   iconEls.forEach(el => el.style.opacity = s.icon);
 
   // title (and the item name under it): locked glyphs, a short run of scrambled ones ahead of the lock
@@ -728,7 +737,7 @@ function setVariant(key) {
   document.documentElement.style.setProperty('--arm', (G.rail + 1 - G.cross + .5) + 'px');
   $('#sPreset').innerHTML = V.presets.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
   $('#iItem').style.display = V.layout === 'left' ? '' : 'none';
-  calibrate(); loadPreset(0); buildStrip(); place();
+  timeline(); calibrate(); loadPreset(0); buildStrip(); place();
   const u = new URL(location); u.searchParams.set('v', key); history.replaceState(null, '', u);
 }
 
