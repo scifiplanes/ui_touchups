@@ -74,8 +74,7 @@
   .v-alert .row1,.v-alert .sub{z-index:1}       /* the .alert layer (scrim included) comes later in the DOM: keep the text and chip above it */
   .alert .adots path{fill:none;stroke:rgb(240,220,200);stroke-width:.8}   /* the alert's padding grid is small × marks, echoing its × marks */
   .alert .rule{height:1px;background:var(--edge)}
-  .alert .xl{height:1px;background:rgba(240,214,188,.4)}
-  .alert .xm{width:9px;height:9px;margin:-4.5px 0 0 -4.5px}   /* the reference's 15 px strokes at the 0.6 frame scale */
+  .alert .xm{width:9px;height:9px;margin:-4.5px 0 0 -4.5px}   /* the seed ×: the reference's 15 px strokes at the 0.6 frame scale */
   .alert .xm::before,.alert .xm::after{content:"";position:absolute;left:0;top:3.6px;width:9px;height:1.8px;background:var(--warn)}   /* same blue as the strips and chip, a touch heavier so it holds on the scrim */
   .alert .xm::before{transform:rotate(45deg)} .alert .xm::after{transform:rotate(-45deg)}
   .v-alert .row1{transform:translate(-50%,-100%);top:-6px!important}
@@ -158,8 +157,7 @@
           <g class="chev"><polygon/><polygon/><polygon/><polygon/></g>
         </svg>
         <div class="rule"></div>
-        <div class="xl"></div><div class="xl"></div><div class="xl"></div><div class="xl"></div>
-        <div class="xm"></div><div class="xm"></div>
+        <div class="xm"></div>
       </div>
     </div>
   </div>
@@ -267,12 +265,12 @@ const VARIANTS = {
     screen: {x: 1000, y: 268.6, scale: 1 / 1.67},   // 222 px above the reticle (371 in its own shot), at the other shots' scale
     W: 345, H: 195, titleFS: 15, titleAdv: 12.5, layout: 'alert', dock: false,
     labels: {
-      'u.blip': 'Single × blips on', 'u.x': 'Chevrons slide out, rule draws', 'u.y': 'Chevrons draw, × splits',
-      'u.edge': 'Rule glows, settles', 'u.grid': 'Dot grid', 'u.tick': '× side lines extend', 'u.title': 'Line 1 decodes', 'u.sub': 'Line 2 types on',
-      'f.content': 'Text flickers off', 'f.tick': '× side lines retract', 'f.y': 'Chevrons retract, × marks merge',
-      'f.x': 'Chevrons slide in, rule shrinks', 'f.blip': 'Single × blips off',
+      'u.blip': 'Single × blips on', 'u.x': 'Chevrons slide out, rule draws from the ×', 'u.y': 'Chevrons and scrim draw',
+      'u.edge': 'Rule glows, settles', 'u.grid': '× grid', 'u.title': 'Line 1 decodes', 'u.sub': 'Line 2 types on',
+      'f.content': 'Text flickers off', 'f.y': 'Chevrons and scrim retract',
+      'f.x': 'Chevrons slide in, rule shrinks to the ×', 'f.blip': 'Single × blips off',
     },
-    skip: ['u.icon'],
+    skip: ['u.icon', 'u.tick', 'f.tick'],
     presets: [
       {name: 'Target invalid', title: 'TARGET', item: '', pre: '', key: '', post: 'INVALID'},
       {name: 'With a reason (sample)', title: 'TARGET INVALID', item: '', pre: '', key: '', post: 'OUT OF RANGE'},
@@ -281,12 +279,12 @@ const VARIANTS = {
   },
 };
 /* alert geometry, from the reference (its own pixels): chevron halves run from the tip, 6.9 px off the midline,
-   52 px inward and 90.75 px out; strips are 14 px wide across (the reference's 17, a touch lighter); × marks at ±78
-   with 60 px side lines 10 px out from their centre; 6 px between scrim and strips. The text keeps its size, but the
-   rest of the frame is drawn at FRAME of that, so the text fills more of it. The rule and tips grow if the text needs. */
+   52 px inward and 90.75 px out; strips are 14 px wide across (the reference's 17, a touch lighter). The reference's
+   × marks above and below the text are left out. The text keeps its size, but the rest of the frame is drawn at FRAME
+   of that, so the text fills more of it. The rule and tips grow if the text needs. */
 const FRAME = .6;
-const A = Object.fromEntries(Object.entries({tip: 172.5, run: 52, rise: 90.75, gap: 6.9, sw: 14, xm: 78, xlGap: 10,
-  xlLen: 60, rule: 85, tipClear: 60}).map(([k, v]) => [k, v * FRAME]));
+const A = Object.fromEntries(Object.entries({tip: 172.5, run: 52, rise: 90.75, gap: 6.9, sw: 14, rule: 85,
+  tipClear: 60}).map(([k, v]) => [k, v * FRAME]));
 const OVERLAP = .5;   // how far the scrim reaches under the chevron strips, as a share of their width
 let AR = {tip: A.tip, rule: A.rule}, adots = [];
 let V = VARIANTS.ready;
@@ -443,7 +441,7 @@ function calibrate() {
 const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%&*+/<>=?';
 const alertEl = $('.alert'), chevs = [...alertEl.querySelectorAll('.chev polygon')], rule = $('.alert .rule'),
       scrim = $('.alert .scrim'), hexc = $('.alert .hexc'), adotsEl = $('.alert .adots'),
-      xls = [...alertEl.querySelectorAll('.xl')], xms = [...alertEl.querySelectorAll('.xm')];
+      seed = $('.alert .xm');
 function renderAlert(s) {
   // chevrons ride out with ox from the centre; with oy each half draws along its diagonal from the tip
   const tip = AR.tip * s.ox, hy = 1 + (A.rise - 1) * s.oy, hx = A.run * hy / A.rise, g = A.gap, w = A.sw;
@@ -475,16 +473,9 @@ function renderAlert(s) {
   const rw = 2 * AR.rule * s.ox;
   rule.style.transform = `translate(${-rw / 2}px,-.5px)`; rule.style.width = rw + 'px';
   rule.style.opacity = s.frameA * Math.max(.75, s.edgeA);
-  // a single × at the centre splits into one above and one below; drawn once while they coincide
-  const y = A.xm * s.oy;
-  xms[0].style.transform = `translate(0px,${-y}px)`; xms[1].style.transform = `translate(0px,${y}px)`;
-  xms[0].style.opacity = s.frameA; xms[1].style.opacity = y < .5 ? 0 : s.frameA;
-  const len = A.xlLen * s.tick;
-  [[-1, -y], [1, -y], [-1, y], [1, y]].forEach(([sx, yy], i) => {
-    xls[i].style.width = len + 'px';
-    xls[i].style.transform = `translate(${sx < 0 ? -A.xlGap - len : A.xlGap}px,${yy - .5}px)`;
-    xls[i].style.opacity = s.frameA;
-  });
+  // the seed: a single × that blinks on at the centre and gives way to the rule as it draws out (and returns as the
+  // rule shrinks back on the fold); there are no × marks once the alert is open
+  seed.style.opacity = s.frameA * (1 - clamp(s.ox * 4));
 }
 function render(s) {
   toast.style.opacity = s.alpha;
