@@ -6,12 +6,18 @@ A notification toast for the in-flight HUD and how it opens and closes. It is ba
 Serve the repo root (for example `python3 -m http.server 8000`) and open http://localhost:8000/toast/, or open `index.html` directly.
 
 ## Variants
-Pick the variant in the panel, or open the page with `?v=ready` or `?v=module`. Both use the same frame, motion and timing tables.
+Pick the variant in the panel, or open the page with `?v=ready`, `?v=module` or `?v=invalid`. All three share the motion and timing tables. READY and module also share the frame.
 
 | Variant | |
 |---|---|
 | `ready` | The refinery **READY** toast, centred in the HUD. It unfolds outward both ways from its centre |
 | `module` | **MODULE READY TO PRINT**, a redesign of the left-docked toast in the second reference shot. It unfolds rightward from its left edge |
+| `invalid` | **TARGET INVALID**, an alert centred above the reticle. It's a simplified take on the NETWORK DIAGNOSTICS / OFFLINE alert in the third reference shot |
+
+### Full screen
+Tick **Full screen** in the panel, press F, or add `&full` to the URL. Every variant then plays on one whole game screen (`screen.webp`), at its real position and size: READY above the reticle, the module toast under the Objectives panel, and TARGET INVALID above the reticle at the other shots' scale. The zoom slider still zooms in on the toast from there. Press D to hide the panel and strip for an unobstructed view.
+
+`screen.webp` is the first reference shot with these removed: the window title bar (character name), the INSIDER dev menu, the EARLY DEVELOPMENT BUILD watermark, the chat tabs and message, the original READY toast and the red annotation. Everything else on it is the game's HUD as captured.
 
 ### Module ready to print
 The original was an opaque black card with an orange bar down its left edge. The redesign keeps that card's content and puts it in the READY toast's frame, with its docked side marked by a bracket:
@@ -20,6 +26,17 @@ The original was an opaque black card with an orange bar down its left edge. The
 - **Panel.** 229 × 65, with the same 44 % black fill and dot grid as READY. It grows to the right for longer text.
 - **Content.** Everything is left-aligned. The 20 px printer icon sits 12 px from the panel's left edge. The title in Disket Mono (11 px, 7.1 px advance) and the item name in mono (9.4 px) start 44 px in. The key hint sits below them.
 - **Motion.** It uses the READY timings, anchored at the docked edge. A single + appears there and runs rightward, drawing the scan line. It then splits into the right-hand corner crosses as the panel opens, and the bracket fades in with the vertical opening. The dot grid fills in from left to right, and the item name decodes just behind the title. The fold reverses all of this, and the + runs back to the docked edge before it blinks off.
+
+### Target invalid
+This variant follows the NETWORK DIAGNOSTICS / OFFLINE alert, simplified. Sizes are in the third reference shot's pixels, which are 1.67× the other two shots' pixels.
+- **Kept.** The split `< >` chevrons: four solid strips with flat horizontal ends. Each half runs from the tip, 6.9 px off the midline, 52 px inward and 90.75 px out, and the tips sit ±172.5 px from the centre. Also kept: one × above the text and one below (±78 px), each with 60 px side lines, and the two text lines either side of a 170 px rule.
+- **Proportions.** The text keeps its size, but the rest of the frame is drawn at 0.6 of the reference's size: chevrons, × marks and their side lines, the rule and the gaps. That way the text fills more of the frame (`FRAME` in `index.html`). The sizes in the bullet above are the reference's, before that scaling.
+- **Simplified.** The strips are 14 px wide instead of 17, without the small labels and notches. The inner pair of ×s and the tick rows above and below are gone.
+- **Type.** Disket Mono, like the other toasts, at 15 px. The first line is white. The status sits on a chip, widely letter-spaced.
+- **Colour.** The HUD's warning colour is BSOD blue, rgb(23, 38, 199). As in the rest of the HUD it's a fill under light text, rgb(221, 225, 245), never a text colour, because blue text doesn't read on the dark rock. The chevron strips, the status chip and the × marks all use it. The × marks are drawn a little heavier so the blue holds on the dark scrim. The rule and first line stay neutral.
+- **Scrim.** A 55 % black scrim fills the space between the chevrons so the alert reads on bright sky. With white text it measures about 6:1 over the brightest sky in the reference. Its slanted sides run parallel to the strips and reach halfway under them, along their centre line. Its top and bottom are set in from the strips' ends by half a strip width, so the ends overlap it by half as well (`OVERLAP` in `index.html`). Across the gap between a chevron's two halves it has a short vertical edge rather than a point. It carries a padding grid at the other toasts' pitch, but made of tiny × marks (2.5 px across, about 1.5 px at the other toasts' scale) instead of dots, echoing the alert's × marks. The grid fills in from the centre outward.
+- **Fit.** If the text is wider than the reference, the rule grows to clear it by 10 px, and the chevron tips sit 36 px beyond the rule (60 px at the reference's size).
+- **Motion.** It uses the same timing table, mapped to this shape. A single × blinks on at the centre. The rule draws outward as the chevron tips slide out from the centre. Each chevron half then draws along its diagonal from the tip and the scrim opens with them, while the × splits into one above and one below. The × side lines extend, the dot grid fills in, and the first line decodes. Then the status chip flickers on and the status types into it. The fold runs in reverse. The strip relabels its rows for this variant and leaves out the icon row, which this variant doesn't have.
 
 ## Anatomy (ready)
 All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, and the backgrounds here are a 960 × 480 crop of it at the same scale.
@@ -43,7 +60,7 @@ All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, a
 | Single + blips on | 0–90 | stepped flicker |
 | Spreads horizontally | 40–300 | outQuint |
 | Opens vertically | 230–450 | outQuint |
-| Scan edges glow, then fade | 40–520 | 60 ms in, 120 ms out |
+| Scan edges glow, fade | 40–520 | 60 ms in, 120 ms out |
 | Rail ticks extend | 440–540 | outCubic |
 | Dot grid | 360–560 | centre-out, flicker on arrival |
 | Icon | 400–520 | stepped flicker |
@@ -56,7 +73,7 @@ All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, a
 | Rail ticks retract | 0–70 | inCubic |
 | Collapses to a line | 70–230 | inCubic |
 | Line shrinks to a point | 200–360 | inOutCubic |
-| Point blips off | 340–420 | stepped flicker |
+| Single + blips off | 340–420 | stepped flicker |
 
 **Interruptions.** The fold and the unfold trace the same shape path, so either one can take over from the other at any moment. It starts from the point on its own timeline that matches the current shape, so nothing jumps.
 
@@ -73,6 +90,7 @@ The `UNF` and `FLD` tables at the top of the script in `index.html` drive both t
 | ← / → | step one frame, or 100 ms with Shift |
 | 1–4 | speed 1×, ½×, ¼×, ⅒× |
 | C (hold) | hide the prototype to compare with the screenshot |
+| F | full screen: the toast in context on the whole game screen |
 | D | hide the UI |
 
 The panel also has tempo multipliers for the unfold and the fold, the hold time, zoom, the background (the cleaned screenshot, the original screenshot or a flat haze) and editable message text.
@@ -85,3 +103,5 @@ The panel also has tempo multipliers for the unfold and the fold, the hold time,
 | `ref.webp` | Crop of the reference screenshot around the toast, including the original toast and the red annotation |
 | `ref-clean.webp` | The same crop with the toast and annotation painted out, used as the default background |
 | `module-ref.webp`, `module-ref-clean.webp` | The same pair for the module toast: a 720 × 480 crop around it, taken from the second reference shot |
+| `screen.webp` | The whole game screen used by the full-screen view (2000 × 985), with the dev-build details listed above painted out |
+| `invalid-ref.webp`, `invalid-ref-clean.webp` | The same pair for the target-invalid alert, a 720 × 480 crop around the NETWORK DIAGNOSTICS alert, which is painted out of the clean version |

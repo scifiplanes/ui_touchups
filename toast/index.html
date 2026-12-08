@@ -12,6 +12,8 @@
     --rail: rgba(240,214,188,.42);
     --edge: rgb(255,238,218);
     --orange: rgb(255,104,40);
+    --warn: rgb(23,38,199);          /* the HUD's warning colour, BSOD blue: used as a fill under light text */
+    --on-warn: rgb(221,225,245);
     --ui-bg: rgba(14,8,5,.86);
     --ui-fg: rgba(239,230,208,.82);
     --ui-dim: rgba(239,230,208,.42);
@@ -25,7 +27,7 @@
   #stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#9a5733 center/100% 100% no-repeat}
 
   /* ── toast: every child is positioned from the toast's anchor (0,0): its centre, or the panel's left edge for left-docked toasts ── */
-  #toast{position:absolute;width:0;height:0}
+  #toast{position:absolute;width:0;height:0;transform-origin:0 0}
   #toast.hidden-ab{opacity:0!important}   /* not visibility: the text spans set their own */
   #toast > *{position:absolute;left:0;top:0}
   .panel{background:rgba(14,6,1,.44);will-change:clip-path}
@@ -60,6 +62,25 @@
   .v-left .item{display:block}
   .v-left .sub{transform:none;left:44px!important;top:7.5px!important}
   .v-left .key{margin-left:0}
+
+  /* alert variant (target invalid): split < > chevrons, an × above and below, two text lines around a rule; no panel */
+  .alert{display:none}
+  .v-alert .alert{display:block}
+  .v-alert .panel,.v-alert .edge,.v-alert .rail,.v-alert .cross,.v-alert .row1 svg,.v-alert .key{display:none}
+  .alert > *{position:absolute;left:0;top:0}
+  .alert svg{overflow:visible;width:1px;height:1px}
+  .alert .chev polygon{fill:var(--warn)}        /* the chevron strips carry the warning blue */
+  .alert .scrim{fill:rgba(14,6,1,.55)}          /* the hex scrim keeps it legible on bright sky */
+  .v-alert .row1,.v-alert .sub{z-index:1}       /* the .alert layer (scrim included) comes later in the DOM: keep the text and chip above it */
+  .alert .adots path{fill:none;stroke:rgb(240,220,200);stroke-width:.8}   /* the alert's padding grid is small × marks, echoing its × marks */
+  .alert .rule{height:1px;background:var(--edge)}
+  .alert .xl{height:1px;background:rgba(240,214,188,.4)}
+  .alert .xm{width:9px;height:9px;margin:-4.5px 0 0 -4.5px}   /* the reference's 15 px strokes at the 0.6 frame scale */
+  .alert .xm::before,.alert .xm::after{content:"";position:absolute;left:0;top:3.6px;width:9px;height:1.8px;background:var(--warn)}   /* same blue as the strips and chip, a touch heavier so it holds on the scrim */
+  .alert .xm::before{transform:rotate(45deg)} .alert .xm::after{transform:rotate(-45deg)}
+  .v-alert .row1{transform:translate(-50%,-100%);top:-6px!important}
+  .v-alert .title{color:rgba(250,246,240,.95)}
+  .v-alert .sub{font-family:var(--disket);font-size:var(--title-fs);color:var(--on-warn);transform:translate(-50%,0);top:5px!important;letter-spacing:.42em;padding:4px 8px 4px calc(8px + .42em)}   /* status on a blue chip */
   .sub{font-family:var(--mono);font-size:9.4px;line-height:1;color:rgba(222,210,198,.44);white-space:nowrap;transform:translate(-50%,-50%);top:19px!important;letter-spacing:var(--sub-ls,0)}
   .ch{display:inline-block;white-space:pre}
   .ch.cur{background:rgba(239,230,208,.45);color:transparent}
@@ -129,6 +150,17 @@
         <div class="tcol"><span class="title"></span><span class="item"></span></div>
       </div>
       <div class="sub"></div>
+      <div class="alert">
+        <svg aria-hidden="true">
+          <defs><clipPath id="hexclip"><polygon class="hexc"/></clipPath></defs>
+          <polygon class="scrim"/>
+          <g class="adots" clip-path="url(#hexclip)"></g>
+          <g class="chev"><polygon/><polygon/><polygon/><polygon/></g>
+        </svg>
+        <div class="rule"></div>
+        <div class="xl"></div><div class="xl"></div><div class="xl"></div><div class="xl"></div>
+        <div class="xm"></div><div class="xm"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -138,6 +170,7 @@
   <select id="sVariant" aria-label="Toast">
     <option value="ready">Refinery ready (centred)</option>
     <option value="module">Module ready to print (left-docked)</option>
+    <option value="invalid">Target invalid (alert)</option>
   </select>
   <div class="btns" style="margin-top:8px">
     <button id="bPlay">Pause</button>
@@ -160,6 +193,7 @@
 
   <h2>VIEW</h2>
   <div class="sl"><span>Zoom</span><input type="range" id="rZoom" min="1" max="6" step="0.1" value="3.2"><output id="oZoom"></output></div>
+  <label><input type="checkbox" id="cCtx"> Full screen (in context)</label>
   <select id="sBg" aria-label="Background">
     <option value="clean">Screenshot, toast removed</option>
     <option value="original">Screenshot, original toast</option>
@@ -178,7 +212,7 @@
     <kbd>Space</kbd> unfold / fold &nbsp; <kbd>R</kbd> replay<br>
     <kbd>P</kbd> pause &nbsp; <kbd>←</kbd><kbd>→</kbd> step a frame<br>
     <kbd>1</kbd>–<kbd>4</kbd> speed &nbsp; <kbd>C</kbd> hold to hide toast<br>
-    <kbd>D</kbd> hide this UI
+    <kbd>F</kbd> full screen &nbsp; <kbd>D</kbd> hide this UI
   </div>
 </div>
 
@@ -206,6 +240,7 @@ const G = {
 const VARIANTS = {
   ready: {
     img: 'ref', stage: {w: 960, h: 480}, anchor: {x: 480.3, y: 182.5}, ax: .5,
+    screen: {x: 1000.3, y: 296.5, scale: 1},   // where it sits on the full screen (screen.webp)
     W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false,
     presets: [
       {name: 'Refinery ready (reference)', title: 'READY', item: '', pre: 'Press', key: 'ALT-I', post: 'to view refinery'},
@@ -217,6 +252,7 @@ const VARIANTS = {
   // dock: the left side is a [ bracket instead of crosses, and the rails have no ticks
   module: {
     img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
+    screen: {x: 30.5, y: 491.5, scale: 1},     // on screen.webp the Objectives card starts at x 30.5
     W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true,
     presets: [
       {name: 'Module ready to print (reference)', title: 'MODULE READY TO PRINT', item: 'Leap', pre: '', key: 'F5', post: 'Open printer'},
@@ -224,7 +260,35 @@ const VARIANTS = {
       {name: 'Different action (sample)', title: 'SCHEMA UNLOCKED', item: 'Bloom', pre: '', key: 'T', post: 'Track schema'},
     ],
   },
+  // centred above the reticle like READY, in the style of the NETWORK DIAGNOSTICS / OFFLINE alert, simplified.
+  // This reference shot is 1.67× the scale of the other two, so its full-window size is 3340 × 1688.
+  invalid: {
+    img: 'invalid-ref', stage: {w: 720, h: 480}, full: {w: 3340, h: 1688}, anchor: {x: 360, y: 205.6}, ax: .5,
+    screen: {x: 1000, y: 268.6, scale: 1 / 1.67},   // 222 px above the reticle (371 in its own shot), at the other shots' scale
+    W: 345, H: 195, titleFS: 15, titleAdv: 12.5, layout: 'alert', dock: false,
+    labels: {
+      'u.blip': 'Single × blips on', 'u.x': 'Chevrons slide out, rule draws', 'u.y': 'Chevrons draw, × splits',
+      'u.edge': 'Rule glows, settles', 'u.grid': 'Dot grid', 'u.tick': '× side lines extend', 'u.title': 'Line 1 decodes', 'u.sub': 'Line 2 types on',
+      'f.content': 'Text flickers off', 'f.tick': '× side lines retract', 'f.y': 'Chevrons retract, × marks merge',
+      'f.x': 'Chevrons slide in, rule shrinks', 'f.blip': 'Single × blips off',
+    },
+    skip: ['u.icon'],
+    presets: [
+      {name: 'Target invalid', title: 'TARGET', item: '', pre: '', key: '', post: 'INVALID'},
+      {name: 'With a reason (sample)', title: 'TARGET INVALID', item: '', pre: '', key: '', post: 'OUT OF RANGE'},
+      {name: 'Longer reason (sample)', title: 'TARGET INVALID', item: '', pre: '', key: '', post: 'NO LINE OF SIGHT'},
+    ],
+  },
 };
+/* alert geometry, from the reference (its own pixels): chevron halves run from the tip, 6.9 px off the midline,
+   52 px inward and 90.75 px out; strips are 14 px wide across (the reference's 17, a touch lighter); × marks at ±78
+   with 60 px side lines 10 px out from their centre; 6 px between scrim and strips. The text keeps its size, but the
+   rest of the frame is drawn at FRAME of that, so the text fills more of it. The rule and tips grow if the text needs. */
+const FRAME = .6;
+const A = Object.fromEntries(Object.entries({tip: 172.5, run: 52, rise: 90.75, gap: 6.9, sw: 14, xm: 78, xlGap: 10,
+  xlLen: 60, rule: 85, tipClear: 60}).map(([k, v]) => [k, v * FRAME]));
+const OVERLAP = .5;   // how far the scrim reaches under the chevron strips, as a share of their width
+let AR = {tip: A.tip, rule: A.rule}, adots = [];
 let V = VARIANTS.ready;
 
 /* ───────────────────────── motion spec: one table drives the render and the strip ───────────────────────── */
@@ -322,12 +386,26 @@ function setMessage(m) {
   add(m.pre, subEl);
   keyEl = document.createElement('span'); keyEl.className = 'key'; subEl.appendChild(keyEl);
   keyStart = subSpans.length; add(m.key, keyEl);
+  keyEl.style.display = m.key ? '' : 'none';
   add(m.post, subEl);
   layout();
 }
 
 function layout() {
   H = V.H;
+  if (V.layout === 'alert') {
+    const half = Math.max(row1.offsetWidth, subEl.offsetWidth) / 2;
+    AR = {rule: Math.max(A.rule, half + 10)}; AR.tip = Math.max(A.tip, AR.rule + A.tipClear);
+    // padding grid at the other toasts' pitch, in this shot's 1.67× pixels, but of small × marks (2.5 px across) instead of dots
+    const P = G.grid * 1.67, ni = Math.floor(AR.tip / P), nj = Math.floor((A.gap + A.rise) / P);
+    adotsEl.textContent = ''; adots = [];
+    for (let j = -nj; j <= nj; j++) for (let i = -ni; i <= ni; i++) {
+      const r = document.createElementNS('http://www.w3.org/2000/svg', 'path'), x = i * P, y = j * P, h = 1.25;
+      r.setAttribute('d', `M${x - h},${y - h}L${x + h},${y + h}M${x + h},${y - h}L${x - h},${y + h}`);
+      r._thr = .75 * Math.abs(i * P) / AR.tip + .25 * hash(i + 20, j + 20); r._i = (i + 20) * 7 + j + 20;
+      adotsEl.appendChild(r); adots.push(r);
+    }
+  }
   if (V.layout === 'left') {      // content starts at fixed insets; keep at least 16 px clear on the right
     const right = Math.max(12 + row1.offsetWidth, 44 + subEl.offsetWidth);
     W = Math.max(V.W, right + 16);
@@ -363,8 +441,54 @@ function calibrate() {
 }
 
 const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%&*+/<>=?';
+const alertEl = $('.alert'), chevs = [...alertEl.querySelectorAll('.chev polygon')], rule = $('.alert .rule'),
+      scrim = $('.alert .scrim'), hexc = $('.alert .hexc'), adotsEl = $('.alert .adots'),
+      xls = [...alertEl.querySelectorAll('.xl')], xms = [...alertEl.querySelectorAll('.xm')];
+function renderAlert(s) {
+  // chevrons ride out with ox from the centre; with oy each half draws along its diagonal from the tip
+  const tip = AR.tip * s.ox, hy = 1 + (A.rise - 1) * s.oy, hx = A.run * hy / A.rise, g = A.gap, w = A.sw;
+  const pts = (sx, sy) => [[-tip, -g], [-tip + w, -g], [-tip + hx + w, -g - hy], [-tip + hx, -g - hy]]
+    .map(([x, y]) => `${sx * x},${sy * y}`).join(' ');
+  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sy], i) => chevs[i].setAttribute('points', pts(sx, sy)));
+  const show = s.frameA * clamp(s.ox * 5);
+  $('.alert .chev').style.opacity = show;
+  // scrim: its slanted sides run parallel to the strips, reaching OVERLAP of the way under them (half: along their
+  // centre line); across the gap between a chevron's two halves it has a short vertical edge rather than a point.
+  // Vertically the same: its top and bottom sit (1 − OVERLAP) of a strip's width in from the strips' ends, so the
+  // ends overlap it by that share too. It opens with oy.
+  const shift = -OVERLAP * w, depth = Math.max(0, hy - (1 - OVERLAP) * w);   // depth: from the gap up to the scrim's top
+  // hy already grows with oy, so only the gap part is scaled: the slanted sides then stay on the strips mid-motion
+  const xi = -tip + w + shift, yg = g * s.oy, xt = xi + depth * hx / hy, yt = yg + depth;
+  const hex = [[xi, yg], [xi, -yg], [xt, -yt], [-xt, -yt], [-xi, -yg], [-xi, yg], [-xt, yt], [xt, yt]].map(p => p.join(',')).join(' ');
+  scrim.setAttribute('points', hex); hexc.setAttribute('points', hex);
+  scrim.style.opacity = show;
+  // the same dot grid as the other toasts, centre-out, clipped to the scrim
+  const q = Math.floor(s.t / 30);
+  for (const d of adots) {
+    const a = clamp((s.grid - d._thr * .8) / .2);
+    d.style.opacity = (a >= 1 ? .2 : a > 0 ? (hash(d._i, q) > .45 ? .2 : .05) : 0) * s.content;
+  }
+  // the status chip comes on, with a flicker, as line 2 starts typing
+  const ca = s.sub <= 0 ? 0 : s.sub >= .12 ? 1 : (hash(11, Math.floor(s.t / 35)) > .5 ? 1 : .35);
+  subEl.style.backgroundColor = `color-mix(in srgb, var(--warn) ${Math.round(ca * 100)}%, transparent)`;
+  // the rule is this toast's scan line: bright while it draws, settling to a steady line
+  const rw = 2 * AR.rule * s.ox;
+  rule.style.transform = `translate(${-rw / 2}px,-.5px)`; rule.style.width = rw + 'px';
+  rule.style.opacity = s.frameA * Math.max(.75, s.edgeA);
+  // a single × at the centre splits into one above and one below; drawn once while they coincide
+  const y = A.xm * s.oy;
+  xms[0].style.transform = `translate(0px,${-y}px)`; xms[1].style.transform = `translate(0px,${y}px)`;
+  xms[0].style.opacity = s.frameA; xms[1].style.opacity = y < .5 ? 0 : s.frameA;
+  const len = A.xlLen * s.tick;
+  [[-1, -y], [1, -y], [-1, y], [1, y]].forEach(([sx, yy], i) => {
+    xls[i].style.width = len + 'px';
+    xls[i].style.transform = `translate(${sx < 0 ? -A.xlGap - len : A.xlGap}px,${yy - .5}px)`;
+    xls[i].style.opacity = s.frameA;
+  });
+}
 function render(s) {
   toast.style.opacity = s.alpha;
+  if (V.layout === 'alert') renderAlert(s);
   // the open part of the panel spans L..R around the anchor; a centred toast opens both ways, a docked one only rightward
   const L = -V.ax * W * s.ox, R = (1 - V.ax) * W * s.ox, hh = s.oy * H / 2;
   panel.style.clipPath = `inset(${H/2 - hh}px ${(1 - V.ax) * W * (1 - s.ox)}px ${H/2 - hh}px ${V.ax * W * (1 - s.ox)}px)`;
@@ -522,7 +646,8 @@ let laneEls = [];
 function buildStrip() {
   lanes.textContent = ''; laneEls = [];
   const k = PX_PER_MS();
-  for (const [name, T, len] of [['UNFOLD', UNF, TU], ['FOLD', FLD, TF]]) {
+  for (const [name, T0, len, pre] of [['UNFOLD', UNF, TU, 'u.'], ['FOLD', FLD, TF, 'f.']]) {
+    const T = T0.filter(s => !(V.skip || []).includes(pre + s.k)).map(s => ({...s, label: (V.labels || {})[pre + s.k] || s.label}));
     const lane = document.createElement('div'); lane.className = 'lane';
     lane.innerHTML = `<h3>${name} · ${len} MS</h3>`;
     const rows = T.map(s => {
@@ -561,11 +686,13 @@ function updateStrip() {
 /* ───────────────────────── view ───────────────────────── */
 let zoom = 3.2;
 function fit() {
-  const S = V.stage, vw = innerWidth, vh = innerHeight;
-  const FOCUS = {x: V.anchor.x + (.5 - V.ax) * W, y: V.anchor.y};   // zoom in on the panel's centre
-  // zoom is relative to the whole 2000 × 1011 screenshot fitted to the window, so both crops read at the same size;
+  const S = ctx ? SCREEN : V.stage, vw = innerWidth, vh = innerHeight;
+  const P = ctx ? V.screen : {...V.anchor, scale: 1};
+  const FOCUS = {x: P.x + (.5 - V.ax) * W * P.scale, y: P.y};   // zoom in on the panel's centre
+  // zoom is relative to the variant's whole screenshot (2000 × 1011 unless it says otherwise) fitted to the window,
+  // so every crop reads at the same size;
   // it never goes below fitting the crop itself
-  const f = Math.min(vw / S.w, vh / S.h), k = Math.max(f, Math.min(vw / 2000, vh / 1011) * zoom);
+  const f = Math.min(vw / S.w, vh / S.h), F = ctx ? SCREEN : V.full || {w: 2000, h: 1011}, k = Math.max(f, Math.min(vw / F.w, vh / F.h) * zoom);
   const nx = (vw - S.w * f) / 2 + FOCUS.x * f, ny = (vh - S.h * f) / 2 + FOCUS.y * f;
   const uiHidden = document.body.classList.contains('hide-ui');
   const tx = uiHidden ? vw / 2 : (vw - 280) / 2, ty = uiHidden ? vh / 2 : (vh - $('#strip').offsetHeight - 24) / 2;
@@ -578,20 +705,39 @@ function setBg() {
   const st = $('#stage').style;
   st.background = bgMode === 'flat'
     ? 'radial-gradient(ellipse at 50% 40%,#b8693c 0%,#8e4a29 55%,#6b3519 100%)'
+    : ctx ? '#9a5733 url(screen.webp) center/100% 100% no-repeat'      // one cleaned screen for every variant
     : `#9a5733 url(${V.img}${bgMode === 'clean' ? '-clean' : ''}.webp) center/100% 100% no-repeat`;
 }
+/* Full screen: every variant on one whole game screen (the first reference shot with the dev-build menu, watermark,
+   chat and title bar painted out), at its real position and size, instead of on its own zoomed crop. */
+const SCREEN = {w: 2000, h: 985};
+let ctx = false;
+function place() {
+  const P = ctx ? V.screen : {...V.anchor, scale: 1}, S = ctx ? SCREEN : V.stage;
+  toast.style.left = P.x + 'px'; toast.style.top = P.y + 'px';
+  toast.style.transform = P.scale === 1 ? '' : `scale(${P.scale})`;
+  const st = $('#stage').style; st.width = S.w + 'px'; st.height = S.h + 'px';
+  setBg(); fit();
+}
+function setCtx(on) {
+  ctx = on; $('#cCtx').checked = on;
+  const z = $('#rZoom'); z.value = on ? 1 : 3.2; z.dispatchEvent(new Event('input'));   // whole screen, or back to the close-up
+  place();
+  const u = new URL(location); on ? u.searchParams.set('full', '') : u.searchParams.delete('full'); history.replaceState(null, '', u);
+}
 function setVariant(key) {
-  V = VARIANTS[key] || VARIANTS.ready;
-  $('#sVariant').value = key in VARIANTS ? key : 'ready';
+  if (!Object.hasOwn(VARIANTS, key)) key = 'ready';   // unknown ?v= values fall back instead of blanking the page
+  V = VARIANTS[key];
+  $('#sVariant').value = key;
   toast.classList.toggle('v-left', V.layout === 'left');
-  toast.style.left = V.anchor.x + 'px'; toast.style.top = V.anchor.y + 'px';
+  toast.classList.toggle('v-alert', V.layout === 'alert');
+  subEl.style.backgroundColor = '';
   railL.classList.toggle('bracket', V.dock);
   // arm runs from the rail's outer edge to the crosses' centre line, inclusive
   document.documentElement.style.setProperty('--arm', (G.rail + 1 - G.cross + .5) + 'px');
-  const st = $('#stage').style; st.width = V.stage.w + 'px'; st.height = V.stage.h + 'px';
   $('#sPreset').innerHTML = V.presets.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
   $('#iItem').style.display = V.layout === 'left' ? '' : 'none';
-  calibrate(); setBg(); loadPreset(0); fit();
+  calibrate(); loadPreset(0); buildStrip(); place();
   const u = new URL(location); u.searchParams.set('v', key); history.replaceState(null, '', u);
 }
 
@@ -615,6 +761,7 @@ bindRange('#rTin', '#oTin', v => v.toFixed(2), v => tempoIn = v);
 bindRange('#rTout', '#oTout', v => v.toFixed(2), v => tempoOut = v);
 bindRange('#rHold', '#oHold', v => (v / 1000).toFixed(1) + 's', v => hold = v);
 bindRange('#rZoom', '#oZoom', v => v.toFixed(1) + '×', v => { zoom = v; fit(); });
+$('#cCtx').onchange = e => setCtx(e.target.checked);
 $('#sBg').onchange = e => { bgMode = e.target.value; setBg(); };
 $('#sVariant').onchange = e => setVariant(e.target.value);
 let scrubbing = false;
@@ -644,13 +791,16 @@ addEventListener('keydown', e => {
   else if (k >= '1' && k <= '4') setSpeed([1, .5, .25, .1][+k - 1]);
   else if (k === 'c') toast.classList.add('hidden-ab');
   else if (k === 'd' || k === '`') { document.body.classList.toggle('hide-ui'); fit(); }
+  else if (k === 'f') setCtx(!ctx);
 });
 addEventListener('keyup', e => { if (e.key.toLowerCase() === 'c') toast.classList.remove('hidden-ab'); });
 addEventListener('resize', () => { buildStrip(); fit(); });
 
 document.fonts.ready.then(() => {
   buildStrip();
-  setVariant(new URLSearchParams(location.search).get('v') || 'ready');
+  const q = new URLSearchParams(location.search);
+  setVariant(q.get('v') || 'ready');
+  if (q.has('full')) setCtx(true);
   requestAnimationFrame(t => { last = t; frame(t); });
 });
 </script>
