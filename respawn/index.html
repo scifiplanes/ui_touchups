@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reawaken</title>
+<link rel="stylesheet" href="../toast/fonts.css">
+<style>
+  :root {
+    --ivory: rgb(239, 230, 208);
+    --mute: rgb(138, 132, 116);
+    --red: rgb(214, 69, 58);
+    --amber: rgb(212, 160, 90);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --disket: "Disket Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: #030303; color: var(--ivory); font-family: var(--mono); -webkit-font-smoothing: antialiased; user-select: none; }
+  #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* map marks */
+  .link { stroke: rgba(239, 230, 208, .07); stroke-width: 1; }
+  .node { fill: rgba(239, 230, 208, .32); }
+  .sp { cursor: pointer; transition: opacity .2s ease; }
+  .sp .hit { fill: transparent; }
+  .sp .mk { fill: #030303; stroke-width: 1; transition: stroke .2s ease; }
+  .sp.creche .mk { stroke: rgba(239, 230, 208, .8); }
+  .sp.wild .mk { stroke: rgba(212, 160, 90, .85); }
+  .sp:hover .mk, .sp.hot .mk { stroke: #fff6e4; }
+  .sp.sel .mk { stroke: var(--red); }
+  .sp text { font-family: var(--disket); font-size: 9px; letter-spacing: 1.2px; fill: var(--mute); text-transform: uppercase; opacity: 0; transition: opacity .2s ease; }
+  .sp:hover text, .sp.hot text, .sp.sel text { opacity: 1; }
+  .sp.sel text { fill: var(--ivory); }
+  .lost line { stroke: var(--mute); stroke-width: 1; }
+  .lost text { font-family: var(--disket); font-size: 9px; letter-spacing: 1.2px; fill: var(--mute); text-transform: uppercase; }
+  .ret { fill: none; stroke: var(--red); stroke-width: 1; }
+  .ghost { fill: none; stroke: rgba(239, 230, 208, .45); stroke-width: 1; transition: opacity .15s ease; }
+  .tether { stroke: rgba(239, 230, 208, .22); stroke-width: 1; }
+
+  /* chrome, as on the other screens */
+  .chrome { position: fixed; top: 0; left: 0; padding: 20px 28px; pointer-events: none; }
+  .menu-title { padding-bottom: 12px; font-family: var(--disket); font-size: 20px; letter-spacing: 4px; text-transform: uppercase; border-bottom: 1px solid rgba(239, 230, 208, .12); }
+  .feed { margin-top: 10px; font-family: var(--disket); font-size: 9px; letter-spacing: 1.8px; text-transform: uppercase; color: var(--mute); }
+  .feed b { font-weight: 400; color: var(--amber); }
+
+  /* the picker column */
+  .col { position: fixed; top: 84px; right: 56px; width: 340px; text-shadow: 0 0 10px rgba(0, 0, 0, .95); }
+  .in { opacity: 0; animation: calloutIn .6s ease-out var(--d, 0s) forwards; }
+  @keyframes calloutIn { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+  .grp { margin-bottom: 22px; transition: opacity .25s ease; }
+  .gh { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 7px; border-bottom: 1px solid rgba(239, 230, 208, .3); font-family: var(--disket); font-size: 15px; letter-spacing: 1.8px; text-transform: uppercase; }
+  .gh .ic { display: inline-block; width: 8px; height: 8px; margin-right: 10px; vertical-align: 1px; border: 1px solid; }
+  .grp.creche .gh .ic { border-color: rgba(239, 230, 208, .8); transform: rotate(45deg); }
+  .grp.wild .gh .ic { border-color: rgba(212, 160, 90, .85); border-radius: 50%; }
+  .gd { margin: 8px 0 3px; font-size: 11px; line-height: 1.5; color: rgba(239, 230, 208, .74); }
+  /* what the option awakens you as: its shell and its Assembly, side by side, part of the option rather than a choice */
+  .ga { display: flex; gap: 22px; margin: 10px 0 8px; font-family: var(--disket); font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--mute); }
+  .ga .it { display: flex; align-items: center; gap: 9px; }
+  .ga b { display: block; margin-top: 4px; font-weight: 400; font-size: 11px; color: var(--ivory); }
+  .ga .tile { height: 44px; flex: none; border: 1px solid rgba(239, 230, 208, .14); background: rgba(239, 230, 208, .035); }
+  .ga .fig { width: 32px; padding: 5px 0 0; }
+  .ga .ship { width: 70px; }
+  .ga .tile path, .ga .tile circle { fill: rgba(239, 230, 208, .42); }
+  .ga .ship .ln { fill: none; stroke: rgba(3, 3, 3, .9); stroke-width: .8; }
+  .row { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 5px 0; cursor: pointer;
+         font-family: var(--disket); font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(239, 230, 208, .62); transition: color .15s ease; }
+  .row .id { color: var(--mute); margin-left: 10px; }
+  .row .ly { color: var(--mute); }
+  .row:hover, .row.hot { color: #fff6e4; }
+  .row.sel { color: var(--red); }
+  .row.sel .id, .row.sel .ly { color: rgba(214, 69, 58, .7); }
+  .row:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: 3px; }
+  .more { font-size: 10px; color: var(--mute); padding: 4px 0 0; }
+  .awaken { all: unset; position: relative; display: inline-block; margin: 6px 0 4px; padding: 3px 0; cursor: pointer;
+            font-family: var(--disket); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--red); }
+  .awaken::before { content: "[ "; } .awaken::after { content: " ]"; }
+  .awaken .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(214, 69, 58, .22); pointer-events: none; }
+  .awaken small { margin-left: 10px; font-size: 9px; letter-spacing: 1.4px; color: var(--mute); }
+  .awaken:hover { color: #ff6a5c; }
+  .awaken:focus-visible { outline: 1px dashed var(--red); outline-offset: 4px; }
+
+  /* prototype controls, out of the way */
+  .proto { position: fixed; left: 28px; bottom: 20px; display: flex; gap: 14px; align-items: center; font-family: var(--disket); font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--mute); }
+  .proto button { all: unset; cursor: pointer; padding: 3px 7px; border: 1px solid #333; color: var(--mute); }
+  .proto button[aria-pressed="true"] { border-color: var(--red); color: var(--ivory); }
+  .proto button:hover { color: var(--ivory); }
+  .blackout { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; display: flex; align-items: center; justify-content: center;
+              font-family: var(--disket); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--mute); }
+  .blackout.on { opacity: 1; pointer-events: auto; }
+  @media (prefers-reduced-motion: reduce) { .in { animation: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<svg id="map" aria-label="Local map with reawakening points"></svg>
+
+<header class="chrome">
+  <div class="menu-title">Reawaken</div>
+  <div class="feed">Vessel destroyed · memories lost<b></b></div>
+</header>
+
+<aside class="col" id="col" aria-label="Reawakening points"></aside>
+
+<div class="proto" aria-label="Prototype controls">
+  Points
+  <button type="button" data-n="few">2 · today</button>
+  <button type="button" data-n="some">7</button>
+  <button type="button" data-n="many">26</button>
+  <span>↑ ↓ choose · hold space to awaken</span>
+</div>
+<div class="blackout" id="blackout">Awakening<br></div>
+
+<script>
+/* ---------- Spawn types. A new type (a Refuge, say) is one more entry here ---------- */
+const TYPES = [
+  { id: "creche", title: "Crèche",     desc: "Awaken in a Crèche, among others.",                assembly: "Root",   shell: "Blank shell" },
+  { id: "wild",   title: "Wilderness", desc: "Awaken alone. High variance in local conditions.", assembly: "Carver", shell: "Blank shell" },
+];
+const COUNTS = { few: { creche: 1, wild: 1 }, some: { creche: 4, wild: 3 }, many: { creche: 14, wild: 12 } };
+/* Placeholder shell figure, standing (40 × 92) */
+const SHELL = `<circle cx="20" cy="11" r="7"/><path d="M9 22h22l3 28-5 1-2-15v52h-6V60h-2v28h-6V36l-2 15-5-1z"/>`;
+/* Placeholder Assembly silhouettes, side-on, nose right (64 × 36 tile). Swap for the real renders */
+const SHIPS = {
+  Root:   `<path d="M10 15h8l4-4h18l6 4h8l4 3-4 3h-8l-6 4H22l-4-4h-8z"/><path class="ln" d="M22 11v14M40 11v14M18 18h28"/>`,
+  Carver: `<path d="M8 17l6-6h14l6-3h10l12 8-4 3 4 3-12 1H34l-6-3H14z"/><path class="ln" d="M28 11v12M44 8l-4 10M14 17h38"/>`,
+};
+const LIST_MAX = 3;     // rows per type in the list; the rest live on the map
+const HOLD_MS = 1100;    // press and hold to awaken
+const LY = 140;          // light years across the map's width
+
+/* ---------- Seeded map: systems, gate links, the spot where the vessel was lost ---------- */
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(7);
+const NODES = [];
+while (NODES.length < 120) {                       // normalised to the map area, kept apart a little
+  const p = { x: R(), y: R() };
+  if (NODES.every(q => Math.hypot(p.x - q.x, p.y - q.y) > .045)) NODES.push(p);
+}
+const LINKS = [];
+NODES.forEach((p, i) => {
+  NODES.map((q, j) => [Math.hypot(p.x - q.x, p.y - q.y), j]).filter(([d, j]) => j > i && d < .11)
+    .sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([, j]) => LINKS.push([i, j]));
+});
+const LOST = NODES.reduce((b, p) => Math.hypot(p.x - .5, p.y - .48) < Math.hypot(b.x - .5, b.y - .48) ? p : b);
+const LETTERS = "ABCDEFGHJKLMNPRSTUVX";
+const sysId = r => `${LETTERS[Math.floor(r() * 20)]}${String(Math.floor(r() * 90 + 10))}|${String(Math.floor(r() * 900 + 100))}`;
+const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"];
+
+let POINTS = [], selected = null, hot = null;
+function buildPoints(mode) {
+  const r = rng(31), pool = NODES.filter(p => p !== LOST && Math.hypot(p.x - LOST.x, p.y - LOST.y) > .07);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  POINTS = []; let k = 0;
+  for (const t of TYPES) for (let n = 0; n < COUNTS[mode][t.id]; n++) {
+    const p = pool[k++];
+    POINTS.push({ type: t, x: p.x, y: p.y, id: sysId(r), ly: Math.hypot(p.x - LOST.x, (p.y - LOST.y) * .62) * LY });
+  }
+  for (const t of TYPES) {                           // nearest first; the nearest Crèche is the one in today's build
+    const pts = POINTS.filter(p => p.type === t).sort((a, b) => a.ly - b.ly);
+    const names = ROMAN.slice().sort(() => r() - .5).filter(n => n !== "III");
+    pts.forEach((p, i) => {
+      if (t.id === "creche") { p.name = i === 0 ? "Crèche III" : `Crèche ${names[i]}`; if (i === 0) p.id = "J51|221"; }
+      else p.name = p.id;
+    });
+  }
+  POINTS.sort((a, b) => a.ly - b.ly);
+}
+
+/* ---------- Map (SVG, in screen pixels) ---------- */
+const svg = document.getElementById("map"), NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+let W, H, AREA;
+const px = p => [AREA.x + p.x * AREA.w, AREA.y + p.y * AREA.h];
+let ret, ghost, tether, retPos = null;
+
+function drawMap() {
+  W = innerWidth; H = innerHeight;
+  AREA = { x: 60, y: 150, w: W - 60 - 500, h: H - 150 - 70 };   // left of the picker column, under the chrome
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.textContent = "";
+  const g = el("g", {}, svg);
+  for (const [i, j] of LINKS) { const [x1, y1] = px(NODES[i]), [x2, y2] = px(NODES[j]); el("line", { class: "link", x1, y1, x2, y2 }, g); }
+  for (const p of NODES) { const [x, y] = px(p); el("circle", { class: "node", cx: x, cy: y, r: 1.3 }, g); }
+  const [lx, ly] = px(LOST), lost = el("g", { class: "lost" }, svg);
+  el("line", { x1: lx - 4, y1: ly - 4, x2: lx + 4, y2: ly + 4 }, lost); el("line", { x1: lx + 4, y1: ly - 4, x2: lx - 4, y2: ly + 4 }, lost);
+  el("text", { x: lx + 9, y: ly + 3 }, lost).textContent = "Vessel lost";
+  tether = el("line", { class: "tether" }, svg);
+  for (const p of POINTS) {
+    const [x, y] = px(p), s = el("g", { class: `sp ${p.type.id}`, transform: `translate(${x},${y})` }, svg);
+    el("circle", { class: "hit", r: 12 }, s);
+    if (p.type.id === "creche") el("rect", { class: "mk", x: -4.5, y: -4.5, width: 9, height: 9, transform: "rotate(45)" }, s);
+    else el("circle", { class: "mk", r: 5 }, s);
+    el("text", { x: 12, y: 3 }, s).textContent = p.name;
+    s.addEventListener("pointerenter", () => setHot(p)); s.addEventListener("pointerleave", () => setHot(null));
+    s.addEventListener("click", () => select(p));
+    p.g = s;
+  }
+  ghost = el("path", { class: "ghost", d: bracket(13), opacity: 0 }, svg);
+  ret = el("path", { class: "ret", d: bracket(13) }, svg);
+  retPos = null;
+}
+function bracket(h) {        // square reticle: four corners only, as on the Insertion screen
+  const c = h * .55;
+  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx, sy]) =>
+    `M${sx*h},${sy*(h-c)}L${sx*h},${sy*h}L${sx*(h-c)},${sy*h}`).join("");
+}
+
+/* ---------- Picker column ---------- */
+const col = document.getElementById("col");
+function drawList(animate) {
+  col.textContent = "";
+  let d = .35;
+  const add = (html, cls) => { const n = document.createElement("div"); n.className = cls + (animate ? " in" : ""); n.style.setProperty("--d", (d += .08) + "s"); n.innerHTML = html; col.appendChild(n); return n; };
+  for (const t of TYPES) {
+    const pts = POINTS.filter(p => p.type === t);
+    if (!pts.length) continue;
+    let shown = pts.slice(0, LIST_MAX);
+    if (selected && selected.type === t && !shown.includes(selected)) shown = [...shown.slice(0, LIST_MAX - 1), selected];
+    const grp = add(`<div class="gh"><span><span class="ic"></span>${t.title}</span></div>
+      <div class="gd">${t.desc}</div><div class="ga">
+        <span class="it"><svg class="tile fig" viewBox="0 0 40 92" aria-hidden="true">${SHELL}</svg><span>Shell<b>${t.shell}</b></span></span>
+        <span class="it"><svg class="tile ship" viewBox="0 0 64 36" aria-hidden="true">${SHIPS[t.assembly] || ""}</svg><span>Assembly<b>${t.assembly}</b></span></span>
+      </div>`, `grp ${t.id}`);
+    for (const p of shown) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "row"; p.row = b;
+      b.innerHTML = `<span>${p.name}${p.name !== p.id ? `<span class="id">${p.id}</span>` : ""}</span><span class="ly">${p.ly.toFixed(1)} LY</span>`;
+      b.addEventListener("click", () => select(p));
+      b.addEventListener("pointerenter", () => setHot(p)); b.addEventListener("pointerleave", () => setHot(null));
+      grp.appendChild(b);
+      if (p === selected) grp.appendChild(awakenBtn());
+    }
+    if (pts.length > shown.length) {
+      const m = document.createElement("div"); m.className = "more"; m.textContent = `+ ${pts.length - shown.length} more on the map`; grp.appendChild(m);
+    }
+  }
+  for (const p of POINTS) if (!col.contains(p.row)) p.row = null;
+  paint();
+}
+let holdBtn = null;
+function awakenBtn() {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "awaken"; b.tabIndex = -1;
+  b.innerHTML = `<span class="fill"></span>Awaken<small>hold</small>`;
+  b.addEventListener("pointerdown", e => { e.preventDefault(); startHold(); });
+  b.addEventListener("pointerup", stopHold); b.addEventListener("pointerleave", stopHold);
+  holdBtn = b; return b;
+}
+
+/* ---------- State ---------- */
+function setHot(p) { hot = p; paint(); }
+function select(p) {
+  if (selected === p || done) return;
+  selected = p; hold = 0; holding = false;
+  drawList(false);           // a far point picked on the map joins its group's list, in place of the last row
+}
+function paint() {
+  for (const p of POINTS) {
+    p.g.classList.toggle("sel", p === selected); p.g.classList.toggle("hot", p === hot && p !== selected);
+    p.g.style.opacity = !selected || p.type === selected.type || p === hot ? 1 : .45;
+    if (p.row) { p.row.classList.toggle("sel", p === selected); p.row.classList.toggle("hot", p === hot && p !== selected); p.row.setAttribute("aria-pressed", p === selected); }
+  }
+  for (const g of col.querySelectorAll(".grp")) g.style.opacity = !selected || g.classList.contains(selected.type.id) ? 1 : .55;
+  if (hot && hot !== selected) { const [x, y] = px(hot); ghost.setAttribute("transform", `translate(${x},${y})`); ghost.setAttribute("opacity", 1); }
+  else ghost.setAttribute("opacity", 0);
+}
+
+/* ---------- Hold to awaken ---------- */
+let hold = 0, holding = false, done = false, last = performance.now();
+function startHold() { if (!done && selected) holding = true; }
+function stopHold() { holding = false; }
+function awaken() {
+  done = true; holding = false;
+  document.querySelector(".feed b").textContent = ` · awakening · ${selected.name}`;
+  const bo = document.getElementById("blackout");
+  bo.innerHTML = `Awakening<br><span style="display:block;margin-top:10px;font-size:9px;letter-spacing:1.6px">${selected.name} · ${selected.type.assembly} · press R</span>`;
+  setTimeout(() => bo.classList.add("on"), 250);
+}
+function reset() {
+  done = false; hold = 0; holding = false; document.getElementById("blackout").classList.remove("on");
+  document.querySelector(".feed b").textContent = "";
+}
+
+/* ---------- Frame: reticle glides to the selection, tether to its row, hold fill ---------- */
+function frame(now) {
+  const dt = Math.min(50, now - last); last = now;
+  if (selected) {
+    const [tx, ty] = px(selected);
+    if (!retPos) retPos = [tx, ty];
+    const k = 1 - Math.exp(-dt / 70);
+    retPos = [retPos[0] + (tx - retPos[0]) * k, retPos[1] + (ty - retPos[1]) * k];
+    ret.setAttribute("transform", `translate(${retPos[0]},${retPos[1]})`);
+    const row = selected.row;
+    if (row) {                                       // one hairline from the reticle's top-right corner to its row
+      const b = row.getBoundingClientRect();
+      tether.setAttribute("x1", retPos[0] + 13); tether.setAttribute("y1", retPos[1] - 13);
+      tether.setAttribute("x2", b.left - 14); tether.setAttribute("y2", b.top + b.height / 2);
+      tether.style.opacity = 1;
+    } else tether.style.opacity = 0;
+  }
+  hold = holding ? Math.min(1, hold + dt / HOLD_MS) : Math.max(0, hold - dt / 250);
+  if (holdBtn) holdBtn.querySelector(".fill").style.width = (hold * 100) + "%";
+  if (hold >= 1 && !done) awaken();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Controls ---------- */
+function setCount(mode, animate) {
+  buildPoints(mode); selected = POINTS.find(p => p.type.id === "creche"); hot = null; holdBtn = null;
+  drawMap(); drawList(animate);
+  document.querySelectorAll(".proto button").forEach(b => b.setAttribute("aria-pressed", b.dataset.n === mode));
+  const u = new URL(location); u.searchParams.set("n", mode); history.replaceState(null, "", u);
+}
+document.querySelectorAll(".proto button").forEach(b => b.addEventListener("click", () => { b.blur(); setCount(b.dataset.n, true); reset(); }));
+addEventListener("keydown", e => {
+  if (e.repeat && e.code !== "Space") return;
+  if (e.code === "Enter" && e.target.closest?.(".row")) return;   // Enter on a tabbed-to row picks that row (native click)
+  if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!e.repeat) startHold(); }
+  if (e.key === "r" || e.key === "R") reset();
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const rows = POINTS.filter(p => p.row).sort((a, b) => a.row.getBoundingClientRect().top - b.row.getBoundingClientRect().top);
+    const i = rows.indexOf(selected), n = rows[(i + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length];
+    if (n) select(n);
+  }
+});
+addEventListener("keyup", e => { if (e.code === "Space" || e.code === "Enter") stopHold(); });
+addEventListener("resize", () => { drawMap(); drawList(false); });
+
+const start = new URLSearchParams(location.search).get("n");
+setCount(Object.hasOwn(COUNTS, start || "") ? start : "some", true);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

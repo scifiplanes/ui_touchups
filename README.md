@@ -5,6 +5,7 @@ Small interactive prototypes for EVE Frontier HUD and UI details. Each one lives
 | Prototype | |
 |---|---|
 | [`toast/`](toast/) | HUD notification toasts and their fold / unfold animation: the centred refinery READY toast, the left-docked MODULE READY TO PRINT toast (`toast/?v=module`) and the TARGET INVALID alert (`toast/?v=invalid`) |
+| [`respawn/`](respawn/) | The Reawaken (respawn) screen: pick a spawn point by type (Crèche or Wilderness) in a grouped list, or straight on the map. `?n=few`, `some` or `many` sets how many points exist (2, 7 or 26), to show how it scales |
 
 ## Run locally
 Serve the repo root and open a prototype's folder:
