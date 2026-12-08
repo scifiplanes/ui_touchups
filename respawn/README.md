@@ -3,7 +3,7 @@
 A redesign of the respawn screen (SELECT REAWAKENING LOCATION). It is set up to scale from today's two spawn points to many.
 
 ## What changed from the game's panel
-- **Modes.** Public Spawn and Solo Spawn become two types of spawn point: **Crèche** ("Awaken in a Crèche, among others.") and **Wilderness** ("Awaken alone. High variance in local conditions.").
+- **Modes.** Public Spawn and Solo Spawn become two types of spawn point: **Crèche** ("Awaken in a Crèche, among others.") and **Wilderness** ("Awaken alone.").
 - **Shell and Assembly.** Each type comes with what you awaken as: a shell and an Assembly, shown together under its description as two small framed thumbnails with their names. They are part of the option, not a separate choice. Crèche gives a Blank shell and **Root**, Wilderness a Blank shell and **Carver**, so you see both before you choose. The thumbnails are placeholders (`SHELL` and `SHIPS` in `index.html`) until the real renders are in; each type names its own shell in `TYPES`, so the shells can differ per type later.
 - **Removed.** The module and cargo lists, the Crèche III / Wrecked Vessel tabs and the Public / Solo tabs.
 - **Language.** Everything is in-universe, as the player is inside the simulation here. The Insertion screen's layout patterns are reused (title with one-line description, amber header rules, a square reticle, the red bracketed action), but not its Assembly Foundation wording.

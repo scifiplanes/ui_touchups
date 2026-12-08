@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holo Card</title>
+<link rel="stylesheet" href="../toast/fonts.css">
+<style>
+  :root{
+    --cream: rgb(238,220,176);
+    --ui-bg: rgba(14,8,5,.86);
+    --ui-fg: rgba(239,230,208,.82);
+    --ui-dim: rgba(239,230,208,.42);
+    --orange: rgb(255,104,40);
+    --disket: "Disket Mono", ui-monospace, monospace;
+  }
+  html,body{margin:0;height:100%;background:#0b0705;overflow:hidden;font-family:var(--disket);color:var(--ui-fg);-webkit-font-smoothing:antialiased}
+  #view{position:fixed;inset:0;overflow:hidden}
+  #stage{position:absolute;left:0;top:0;width:2000px;height:985px;transform-origin:0 0}
+  #stage.bg-screen{background:#9a5733 url(../toast/screen.webp) center/100% 100% no-repeat}
+  #stage.bg-dark{background:radial-gradient(ellipse at 60% 45%,#3a1a10 0%,#1c0d08 55%,#0c0604 100%)}
+  #card{position:absolute;width:0;height:0}
+  #card canvas{position:absolute}
+  /* text sits in the card's two lower slots: the caption where the boot bar was, the label under it */
+  .label,.cap{position:absolute;left:0;width:300px;text-align:center;white-space:pre;color:var(--cream);text-transform:uppercase}
+  .label{top:258px;font-size:15px;letter-spacing:2.4px;margin-right:-2.4px}
+  .cap{top:223px;font-size:8.5px;letter-spacing:1.8px;color:rgba(238,220,176,.62)}
+  .tabk{position:absolute;left:244px;top:-19px;width:56px;text-align:center;font-size:10px;letter-spacing:1.2px;color:#120b06}
+
+  /* controls */
+  #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--ui-bg);border-top:1px solid rgba(239,230,208,.12);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+  #bar button{all:unset;cursor:pointer;padding:4px 8px;border:1px solid rgba(239,230,208,.2);color:var(--ui-fg)}
+  #bar button:hover{border-color:var(--ui-fg)}
+  #bar button.on{border-color:var(--orange);color:#fff}
+  #bar input[type=range]{flex:1;accent-color:var(--orange)}
+  #bar select{font:inherit;color:var(--ui-fg);background:#140b07;border:1px solid rgba(239,230,208,.2);padding:3px}
+  #bar label{display:flex;gap:6px;align-items:center;color:var(--ui-dim)}
+  #read{min-width:220px;color:var(--ui-dim);font-variant-numeric:tabular-nums}
+  body.hide-ui #bar{display:none}
+</style>
+</head>
+<body>
+<div id="view"><div id="stage" class="bg-dark">
+  <div id="card">
+    <canvas id="cv"></canvas>
+    <div class="cap" id="cap"></div>
+    <div class="label" id="label"></div>
+    <div class="tabk" id="tabk"></div>
+  </div>
+</div></div>
+
+<div id="bar">
+  <button id="bReplay" title="R">Replay</button>
+  <button id="bPlay" title="P">Pause</button>
+  <span id="speeds"><button data-s="1" class="on">1×</button> <button data-s=".5">½×</button> <button data-s=".25">¼×</button></span>
+  <input type="range" id="scrub" min="0" max="7000" value="0" aria-label="Timeline">
+  <span id="read"></span>
+  <label><input type="checkbox" id="cLoop" checked> Loop</label>
+  <label><input type="checkbox" id="cClose" checked> Close-up</label>
+  <select id="sBg" aria-label="Background"><option value="dark">Dark</option><option value="screen">Game screen</option></select>
+</div>
+
+<script>
+/* ───────────────────────── geometry (reference px, on a 2000 × 985 screen) ───────────────────────── */
+const CARD = {x: 33, y: 236, W: 300, H: 300};   // left, under the Objectives panel and lined up with its card (x 33)
+const DOT = {pitch: 20.9, a: .13};              // padding dot grid, at the toasts' pitch
+const M = 60;                                   // canvas margin around the card
+const IC = {x: 150, y: 120};                    // icon / hologram centre, card-local
+const DROP = 26;                                // side drops under the top edge, uprights over the bottom edge
+const TAB = {x: 244, y: -21, w: 56, h: 21};     // the solid tab on the top-right corner
+const BAR = {x: 85, y: 214, w: 130, h: 8};      // boot progress bar
+const CREAM = [238, 220, 176], ORANGE = [242, 86, 26];
+const DI = {d: 40, r: 32, s: 2.4};              // diamonds: centre offset, half-diagonal, lattice step
+const HALO_R = 62, CORE_R = 9;
+const LOGO = {r: 70, d: 66, badge: {x: 27, y: 28, r: 15}};   // outline half-diagonal, logo diameter, corner badge
+
+/* ───────────────────────── timeline: one table drives everything ─────────────────────────
+   Unfold: the frame opens like the toasts (+ → line → card), the boot icon defragments, then its lattice
+   reassembles as the module's hologram. Fold: the hologram dissolves, the card closes back to a +. */
+const UNF = {
+  blip:   [0, 90],      // single + at the card's centre
+  x:      [40, 300],    // spreads into a line
+  y:      [230, 460],   // opens vertically into the card
+  grid:   [380, 560],
+  tab:    [420, 520],
+  boot:   [480, 700],   // BOOTING types on
+  bar:    [520, 2450],  // progress fills, in uneven steps
+  seed:   [540, 660],   // four dots blink where the diamonds will be
+  pop:    [640, 780],   // diamonds pop, their stacked layers sliding out
+  defrag: [920, 1520],  // solid → halftone lattice and blocks, dimming
+  regroup:[1520, 1960], // lattice converges into one big diamond halo
+  core:   [1900, 2120], // a small solid diamond pops at the centre
+  pulse:  [2120, 2450], // a wave runs out through the halo
+  logo:   [2450, 2800], // the core opens into a diamond outline holding the manufacturer's logo
+  maker:  [2470, 2700], // BOOTING… decodes to the manufacturer (KEEP)
+  morph:  [3300, 4100], // halo dots fly into the module's point cloud
+  badge:  [3300, 3650], // the logo shrinks into a badge in the top-left corner
+  text:   [3420, 3760], // KEEP decodes to the module's name
+  cap:    [3560, 3860], // caption types where the bar was
+  key:    [3760, 3880], // key appears on the tab
+};
+const TU = 4100;
+const FLD = {
+  holo:   [0, 180],     // point cloud dissolves
+  text:   [0, 120],
+  grid:   [80, 180],
+  y:      [160, 330],
+  x:      [300, 470],
+  blip:   [450, 530],
+};
+const TF = 530;
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const P = (t, [a, b]) => clamp((t - a) / (b - a));
+const E = {
+  outQuint: p => 1 - Math.pow(1 - p, 5), outCubic: p => 1 - Math.pow(1 - p, 3), inCubic: p => p * p * p,
+  inOutCubic: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2,
+  outBack: p => { const c = 1.9; return p >= 1 ? 1 : 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); },
+};
+const hash = (i, j) => { const s = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return s - Math.floor(s); };
+const on  = (p, pat) => p <= 0 ? 0 : p >= 1 ? 1 : pat[Math.floor(p * pat.length)];
+const off = (p, pat) => p <= 0 ? 1 : p >= 1 ? 0 : pat[Math.floor(p * pat.length)];
+const PAT_ON = [.7, 0, 1, .25, 1, 1], PAT_OFF = [1, .3, 1, 0, .5, 0], PAT_BLIP = [1, .2, 1, 0, .6, 0];
+const mix = (a, b, k) => a + (b - a) * k;
+const rgba = (c, a) => `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+
+/* ───────────────────────── boot icon data ───────────────────────── */
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lattice = r => { const pts = []; const n = Math.ceil(r / DI.s);
+  for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const x = (a - b) * DI.s, y = (a + b) * DI.s; if (Math.abs(x) + Math.abs(y) <= r - DI.s * .4) pts.push({x, y, a, b}); }
+  return pts; };
+const HALO = lattice(HALO_R);
+const DIAMONDS = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => ({x: dx * DI.d, y: dy * DI.d}));
+const DOTS = [];
+const DEAL = HALO.map((_, i) => i).sort(() => rnd() - .5); let dealt = 0;   // deal the dots round the halo so it fills evenly
+DIAMONDS.forEach((D, k) => {
+  for (const p of lattice(DI.r)) {
+    const u = p.a - p.b, v = p.a + p.b;     // lattice axes: u along x, v along y (in steps)
+    const axis = u === 0 || v === 0;
+    const block = axis && Math.abs(u + v) % 6 === 0 && Math.abs(u) + Math.abs(v) > 2 && rnd() > .25;
+    // halftone weight: brighter in bands, as in the reference
+    const tone = .3 + .7 * Math.max(Math.abs(Math.cos(u * .5)) * (Math.abs(v) % 6 < 2 ? 1 : .55), rnd() * .6);
+    const h = HALO[DEAL[dealt++ % HALO.length]];
+    DOTS.push({k, x: D.x + p.x, y: D.y + p.y, n: rnd(), block, tone, hx: h.x, hy: h.y, dd: Math.abs(h.x) + Math.abs(h.y)});
+  }
+});
+
+/* ───────────────────────── hologram: point cloud of the module (placeholder shape) ───────────────────────── */
+const HOLO = {S: 50, elev: 22 * Math.PI / 180, turn: 12000, step: .05};
+const MODEL = (() => {
+  const Pt = [], add = (x, y, z, kind = 0) => Pt.push({v: [x, y, z], thr: rnd(), kind, src: HALO[Math.floor(rnd() * HALO.length)]});
+  const line = (a, b) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / HOLO.step));
+    for (let i = 0; i <= n; i++) { const k = i / n; add(mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)); } };
+  const quad = (a, b, c, n) => { for (let i = 0; i < n; i++) { const u = rnd(), w = rnd();
+    add(a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w, a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w, 1); } };
+  const ringPts = (n, r, y, rot) => [...Array(n)].map((_, i) => { const a = rot + i / n * 2 * Math.PI; return [r * Math.cos(a), y, r * Math.sin(a)]; });
+  const prism = (n, r, y0, y1, every = 1, rot = 0, fill = 0) => {
+    const A = ringPts(n, r, y0, rot), B = ringPts(n, r, y1, rot);
+    for (let i = 0; i < n; i++) { line(A[i], A[(i + 1) % n]); line(B[i], B[(i + 1) % n]); if (i % every === 0) line(A[i], B[i]); if (fill) quad(A[i], A[(i + 1) % n], B[i], fill); }
+  };
+  const box = (cx, cy, cz, w, h, d, fill = 0) => {
+    const c = (x, y, z) => [cx + x * w / 2, cy + y * h / 2, cz + z * d / 2], K = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let i = 0; i < 4; i++) { const [x0, z0] = K[i], [x1, z1] = K[(i + 1) % 4];
+      line(c(x0, -1, z0), c(x1, -1, z1)); line(c(x0, 1, z0), c(x1, 1, z1)); line(c(x0, -1, z0), c(x0, 1, z0));
+      if (fill) quad(c(x0, -1, z0), c(x1, -1, z1), c(x0, 1, z0), fill); }
+  };
+  prism(8, .72, -1, -.88, 1, Math.PI / 8);
+  box(0, -.38, 0, 1.1, .96, .8, 26);
+  box(.69, -.42, 0, .12, .5, .5); box(-.69, -.42, 0, .12, .5, .5);
+  prism(6, .44, .1, .5, 1, Math.PI / 6, 6);
+  prism(12, .21, .5, 1, 3);
+  for (const [a, b] of ringPts(12, .3, .78, 0).map((p, i, R) => [p, R[(i + 1) % 12]])) line(a, b);
+  for (let i = 0; i < 46; i++) { const a = rnd() * 2 * Math.PI, r = .55 + rnd() * .5; add(r * Math.cos(a), -1.05 + rnd() * 2.2, r * Math.sin(a), 2); }
+  return Pt;
+})();
+
+/* ───────────────────────── state from time ───────────────────────── */
+// Each frame is a pure function of the take time (unfold, hold, fold); only the hologram's turn and shimmer run on
+// their own clock (spin), which stops when paused.
+let hold = 2600;
+const total = () => TU + hold + TF;
+function state(ts) {
+  if (ts < TU + hold) return {u: Math.min(ts, TU), f: -1};
+  if (ts < total()) return {u: TU, f: ts - TU - hold};
+  return {u: TU, f: TF};
+}
+
+/* ───────────────────────── drawing ───────────────────────── */
+const cv = document.getElementById('cv'), cx2 = cv.getContext('2d');
+const labelEl = document.getElementById('label'), capEl = document.getElementById('cap'), tabkEl = document.getElementById('tabk');
+let K = 1, spin = 0;
+
+function diamond(x, y, r) { cx2.moveTo(x, y - r); cx2.lineTo(x + r, y); cx2.lineTo(x, y + r); cx2.lineTo(x - r, y); cx2.closePath(); }
+function stackedDiamond(x, y, r, a, lift) {     // a solid diamond with two darker copies stacked under it
+  cx2.fillStyle = rgba(ORANGE, .18 * a); cx2.beginPath(); diamond(x, y + 2 * lift, r); cx2.fill();
+  cx2.fillStyle = rgba(ORANGE, .42 * a); cx2.beginPath(); diamond(x, y + lift, r); cx2.fill();
+  cx2.fillStyle = rgba(ORANGE, a); cx2.beginPath(); diamond(x, y, r); cx2.fill();
+}
+
+function render(ts) {
+  const {u, f} = state(ts);
+  const fo = k => f < 0 ? 1 : 1 - P(f, FLD[k]);   // fold factors: 1 until that fold segment, then down to 0
+  cx2.setTransform(K * devicePixelRatio, 0, 0, K * devicePixelRatio, 0, 0);
+  cx2.clearRect(0, 0, CARD.W + 2 * M, CARD.H + 2 * M);
+  cx2.translate(M, M);
+
+  // ── frame: + → line → card, and back
+  const blipA = on(P(u, UNF.blip), PAT_ON) * (f < 0 ? 1 : off(P(f, FLD.blip), PAT_BLIP));
+  const ox = E.outQuint(P(u, UNF.x)) * (f < 0 ? 1 : 1 - E.inOutCubic(P(f, FLD.x)));
+  const oy = E.outQuint(P(u, UNF.y)) * (f < 0 ? 1 : 1 - E.inCubic(P(f, FLD.y)));
+  const W = CARD.W, H = CARD.H, hl = ox * W / 2, hh = oy * H / 2, mx = W / 2, my = H / 2;
+  const edgeGlow = clamp((u - 40) / 60) * (1 - clamp((u - 420) / 140)) + (f >= 0 ? clamp((f - 160) / 40) * (1 - clamp((f - 470) / 60)) : 0);
+  const lineA = blipA;
+  if (hh > .3) {                                   // the card's dark fill, inside the open frame
+    cx2.fillStyle = 'rgba(6,4,3,.86)'; cx2.fillRect(mx - hl, my - hh, 2 * hl, 2 * hh);
+  }
+  // dot grid in the padding, at the toasts' pitch: fills in from the centre out with a little flicker, as on the toasts
+  const pDot = P(u, UNF.grid), dotFold = fo('grid'), qd = Math.floor(u / 30);
+  if (pDot > 0 && oy > .97 && dotFold > 0) {
+    const n = Math.floor(W / DOT.pitch), o = (W - (n - 1) * DOT.pitch) / 2, far = Math.hypot(W, H) / 2;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = o + i * DOT.pitch, y = o + j * DOT.pitch;
+      const thr = .75 * Math.hypot(x - mx, y - my) / far + .25 * hash(i, j), a = clamp((pDot - thr * .8) / .2);
+      const v = a >= 1 ? 1 : a > 0 ? (hash(i * 7 + j, qd) > .45 ? 1 : .3) : 0;
+      if (v > 0) { cx2.fillStyle = rgba(CREAM, DOT.a * v * dotFold); cx2.fillRect(x - .5, y - .5, 1, 1); }
+    }
+  }
+  // 3 × 3 grid, faint
+  const gridA = on(P(u, UNF.grid), PAT_ON) * fo('grid') * (oy > .97 ? 1 : 0);
+  if (gridA > 0) {
+    cx2.strokeStyle = rgba(CREAM, .07 * gridA); cx2.lineWidth = 1; cx2.beginPath();
+    for (const g of [1, 2]) { cx2.moveTo(W * g / 3, 0); cx2.lineTo(W * g / 3, H); cx2.moveTo(0, H * g / 3); cx2.lineTo(W, H * g / 3); }
+    cx2.stroke();
+  }
+  // edges: top and bottom ride the opening; drops and uprights follow
+  const edgePath = () => { cx2.beginPath(); if (hl > .3) {
+    cx2.moveTo(mx - hl, my - hh); cx2.lineTo(mx + hl, my - hh);
+    if (hh > .3) { cx2.moveTo(mx - hl, my + hh); cx2.lineTo(mx + hl, my + hh); }
+    const dl = Math.min(DROP, hh);
+    if (dl > .3) for (const x of [mx - hl, mx + hl]) { cx2.moveTo(x, my - hh); cx2.lineTo(x, my - hh + dl); cx2.moveTo(x, my + hh); cx2.lineTo(x, my + hh - dl); }
+  } };
+  edgePath(); cx2.strokeStyle = `rgba(0,0,0,${.3 * lineA})`; cx2.lineWidth = 3.4; cx2.stroke();   // a dark halo so the frame holds on bright sky
+  cx2.strokeStyle = rgba(CREAM, Math.min(1, .9 + .1 * edgeGlow) * lineA); cx2.lineWidth = 1.4; edgePath();
+  cx2.stroke();
+  if (edgeGlow > 0 && hl > .3) {                   // the scan line's glow while it draws
+    cx2.strokeStyle = rgba([255, 244, 220], .35 * edgeGlow); cx2.lineWidth = 3; cx2.beginPath();
+    cx2.moveTo(mx - hl, my - hh); cx2.lineTo(mx + hl, my - hh); if (hh > .3) { cx2.moveTo(mx - hl, my + hh); cx2.lineTo(mx + hl, my + hh); } cx2.stroke();
+  }
+  // the seed +: alone at first, then gone once the line has spread
+  const plusA = blipA * (1 - clamp(ox * 6));
+  if (plusA > 0) { cx2.fillStyle = rgba(CREAM, plusA); cx2.fillRect(mx - 5.5, my - .7, 11, 1.4); cx2.fillRect(mx - .7, my - 5.5, 1.4, 11); }
+  // tab
+  const tabA = on(P(u, UNF.tab), PAT_ON) * fo('grid') * (oy > .97 ? 1 : 0);
+  if (tabA > 0) { cx2.fillStyle = rgba(CREAM, tabA); const sl = E.outCubic(P(u, UNF.tab)); cx2.fillRect(TAB.x + TAB.w * (1 - sl), TAB.y, TAB.w * sl, TAB.h); }
+
+  // ── boot icon and hologram (inside the card only)
+  if (oy > .02) {
+    cx2.save(); cx2.beginPath(); cx2.rect(mx - hl, my - hh, 2 * hl, 2 * hh); cx2.clip();
+    drawBoot(u, f, fo);
+    drawLogo(u, f, fo);
+    drawHolo(u, f);
+    // progress bar: an outline that fills in uneven steps, gone as the caption takes its slot
+    const barIn = on(P(u, [UNF.boot[0], UNF.boot[0] + 120]), PAT_ON), barOut = 1 - clamp((u - UNF.logo[0]) / 120);
+    const barA = barIn * barOut * fo('text');
+    if (barA > 0) {
+      const p = P(u, UNF.bar), steps = [0, .12, .14, .38, .41, .44, .7, .72, .93, 1];
+      const q = Math.floor(p * (steps.length - 1)), fill = p >= 1 ? 1 : mix(steps[q], steps[q + 1], E.outCubic(p * (steps.length - 1) - q));
+      cx2.strokeStyle = rgba(CREAM, .28 * barA); cx2.lineWidth = 1; cx2.strokeRect(BAR.x + .5, BAR.y + .5, BAR.w - 1, BAR.h - 1);
+      cx2.fillStyle = rgba(CREAM, .75 * barA); cx2.fillRect(BAR.x + 2, BAR.y + 2, (BAR.w - 4) * fill, BAR.h - 4);
+    }
+    cx2.restore();
+  }
+  renderText(u, f, oy);
+}
+
+function drawBoot(u, f, fo) {
+  const pSeed = P(u, UNF.seed), pPop = P(u, UNF.pop), pDef = P(u, UNF.defrag), pReg = P(u, UNF.regroup),
+        pCore = P(u, UNF.core), pPulse = P(u, UNF.pulse), pMorph = P(u, UNF.morph), pLogo = P(u, UNF.logo);
+  const fade = fo('holo');
+  // seeds: four dots blink where the diamonds will be
+  if (pSeed > 0 && pPop < .3) {
+    const a = on(pSeed, PAT_ON) * (1 - clamp(pPop / .3));
+    cx2.fillStyle = rgba(ORANGE, a);
+    for (const D of DIAMONDS) { cx2.beginPath(); diamond(IC.x + D.x, IC.y + D.y, 1.8); cx2.fill(); }
+  }
+  // solid diamonds pop, then hand over to the lattice as the defragmentation starts
+  const solidA = pPop > 0 ? 1 - clamp(pDef / .12) : 0;
+  if (solidA > 0) {
+    const sc = E.outBack(pPop), lift = 4 * E.outCubic(clamp((pPop - .3) / .7));
+    for (const D of DIAMONDS) stackedDiamond(IC.x + D.x * mix(.6, 1, sc), IC.y + D.y * mix(.6, 1, sc), DI.r * sc, 1, lift);
+  }
+  // lattice: from the diamonds (touching dots read as solid) to halftone and blocks, then converging into the halo
+  if (pDef > 0 && pMorph < 1) {
+    const q = Math.floor(u / 70), full = DI.s * 1.05;
+    const pulseR = pPulse > 0 && pPulse < 1 ? pPulse * (HALO_R + 20) : -99;
+    for (let i = 0; i < DOTS.length; i++) {
+      const d = DOTS[i];
+      const dl = clamp((pDef - d.n * .35) / .65);                 // each dot's own defrag progress
+      const rl = E.inOutCubic(clamp((pReg - d.n * .3) / .7));     // and its own regroup progress
+      const x = IC.x + mix(d.x, d.hx, rl), y = IC.y + mix(d.y, d.hy, rl);
+      let size = mix(full, full * (.4 + .6 * d.tone), E.outCubic(dl));
+      size = mix(size, full * .5, rl);
+      let a = mix(1, .55 + .45 * d.tone, dl) * mix(1, .7, clamp((pDef - .6) / .4));   // halftone, then a little dimmer
+      a = mix(a, .3, rl) * (hash(i, q) > .93 ? .45 : 1);
+      if (pulseR > 0) a += .6 * Math.exp(-Math.pow((d.dd - pulseR) / 5, 2));
+      a *= mix(1, .35, E.outCubic(pLogo)) * (1 - E.outCubic(pMorph)) * fade;   // dim behind the logo, then away into the hologram
+      if (a <= .01) continue;
+      if (d.block && dl > .25 && rl < 1) {                          // blocks: small stacked diamonds on the axes
+        const ba = clamp((dl - .25) / .2) * (1 - rl) * fade * (1 - pMorph);
+        stackedDiamond(x, y, 3.2, ba, 1.6);
+      }
+      cx2.fillStyle = rgba(ORANGE, Math.min(1, a)); cx2.beginPath(); diamond(x, y, size / 2); cx2.fill();
+    }
+  }
+  // core: a small stacked diamond at the centre, pulsing once, then it opens into the logo's outline
+  if (pCore > 0) {
+    const sc = E.outBack(pCore), glow = pPulse > 0 && pPulse < 1 ? Math.sin(pPulse * Math.PI) : 0;
+    const a = (1 - clamp(pLogo / .2)) * fade;
+    if (a > 0) stackedDiamond(IC.x, IC.y, CORE_R * sc * (1 + .25 * glow), a, 3 * sc);
+  }
+}
+
+/* manufacturer: the core opens into a cream diamond outline and the logo flickers on inside it, as in the storyboard's
+   second frame. When the hologram arrives, outline and logo shrink into a badge in the card's top-left corner. */
+const logoImg = new Image(), logoTint = document.createElement('canvas');
+logoImg.onload = () => { logoTint.width = logoImg.width; logoTint.height = logoImg.height; const g = logoTint.getContext('2d');
+  g.drawImage(logoImg, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgba(CREAM, 1); g.fillRect(0, 0, logoTint.width, logoTint.height); };
+logoImg.src = 'keep.png';
+function drawLogo(u, f, fo) {
+  const pL = P(u, UNF.logo);
+  if (pL <= 0) return;
+  const pB = E.inOutCubic(P(u, UNF.badge)), out = fo('grid');
+  const grow = E.outBack(clamp(pL / .5));
+  const x = mix(IC.x, LOGO.badge.x, pB), y = mix(IC.y, LOGO.badge.y, pB);
+  const r = mix(mix(CORE_R, LOGO.r, grow), LOGO.badge.r, pB), k = r / LOGO.r;
+  const lineA = on(clamp(pL / .15), PAT_ON) * out;
+  cx2.strokeStyle = rgba(CREAM, .9 * lineA); cx2.lineWidth = mix(1.3, 1, pB); cx2.beginPath(); diamond(x, y, r); cx2.stroke();
+  const la = on(clamp((pL - .35) / .4), PAT_ON) * out * mix(1, .85, pB);
+  if (la > 0 && logoTint.width) { const d = LOGO.d * k; cx2.globalAlpha = la; cx2.drawImage(logoTint, x - d / 2, y - d / 2, d, d); cx2.globalAlpha = 1; }
+}
+
+function drawHolo(u, f) {
+  const pM = P(u, UNF.morph);
+  if (pM <= 0) return;
+  const gone = f < 0 ? 1 : 1 - P(f, FLD.holo);       // fold: points leave in reverse order of arrival
+  const {S, elev} = HOLO, ce = Math.cos(elev), se = Math.sin(elev), th = spin / HOLO.turn * 2 * Math.PI, ct = Math.cos(th), st = Math.sin(th);
+  const q = Math.floor(spin / 140), dim = hash(7, Math.floor(spin / 110)) > .965 ? .45 : 1;
+  for (let i = 0; i < MODEL.length; i++) {
+    const pt = MODEL[i];
+    if (gone <= pt.thr * .95) continue;
+    const lp = E.inOutCubic(clamp((pM - pt.thr * .45) / .55));
+    if (lp <= 0) continue;
+    const [x, y, z] = pt.v, xr = x * ct + z * st, zr = -x * st + z * ct, depth = zr * ce + y * se, fz = 1 / (1 - depth * .1);
+    const tx = IC.x + xr * S * fz, ty = IC.y + (-y * ce + zr * se) * S * fz;
+    const px = mix(IC.x + pt.src.x, tx, lp), py = mix(IC.y + pt.src.y, ty, lp);
+    const back = depth < -.05 || pt.kind === 1;
+    let a = pt.kind === 2 || hash(i, q) > .9 ? .38 : back ? .32 : .88;
+    a = mix(.5, a, lp) * dim;
+    const arriving = lp > 0 && lp < 1;
+    const col = [mix(ORANGE[0], CREAM[0], lp), mix(ORANGE[1], CREAM[1], lp), mix(ORANGE[2], CREAM[2], lp)];
+    const sz = arriving ? mix(1.4, 1.05, lp) : back ? .85 : 1.05;
+    cx2.fillStyle = rgba(col, arriving ? Math.max(a, .9 * (1 - lp) + .3) : a);
+    cx2.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+  }
+}
+
+/* text: BOOTING types on (its dots cycle), decodes to the module's name; caption types where the bar was; key on the tab */
+const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%&*+/<>=?';
+let MAKER = 'KEEP', NAME = 'LEAP', CAPTION = 'MODULE READY TO PRINT', KEY = 'F5';
+function renderText(u, f, oy) {
+  const tOff = f < 0 ? 1 : off(P(f, FLD.text), PAT_OFF);
+  const vis = oy >= 1 ? tOff : 0;
+  // label
+  let s = '';
+  const pB = P(u, UNF.boot), pM = P(u, UNF.maker), pT = P(u, UNF.text);
+  const decode = (word, p, seed) => { let o = ''; const locked = Math.floor(p * word.length + 1e-6), sq = Math.floor(u / 35);
+    for (let i = 0; i < word.length; i++) o += i < locked ? word[i] : p < 1 && i < locked + 3 ? GLYPHS[Math.floor(hash(i + seed, sq) * GLYPHS.length)] : ' ';
+    return o.trimEnd(); };
+  if (pM <= 0) {
+    const base = 'BOOTING', n = Math.floor(pB * base.length + 1e-6);
+    s = base.slice(0, n) + (pB >= 1 ? '.'.repeat(1 + Math.floor(u / 260) % 3).padEnd(3, ' ') : '');
+  } else s = pT <= 0 ? decode(MAKER, pM, 11) : decode(NAME, pT, 3);
+  labelEl.textContent = s; labelEl.style.opacity = vis;
+  // caption
+  const pC = P(u, UNF.cap), nC = Math.floor(pC * CAPTION.length + 1e-6);
+  capEl.textContent = CAPTION.slice(0, nC) + (pC > 0 && pC < 1 ? '▌' : ''); capEl.style.opacity = vis;
+  // key on the tab
+  tabkEl.textContent = KEY; tabkEl.style.opacity = on(P(u, UNF.key), PAT_ON) * vis;
+}
+
+/* ───────────────────────── view ───────────────────────── */
+const stage = document.getElementById('stage'), card = document.getElementById('card');
+card.style.left = CARD.x + 'px'; card.style.top = CARD.y + 'px';
+cv.style.left = -M + 'px'; cv.style.top = -M + 'px'; cv.style.width = CARD.W + 2 * M + 'px'; cv.style.height = CARD.H + 2 * M + 'px';
+let close = true;
+function fit() {
+  const vw = innerWidth, vh = innerHeight - (document.body.classList.contains('hide-ui') ? 0 : 46);
+  const f = Math.min(vw / 2000, vh / 985);
+  K = close ? Math.min(vw / (CARD.W + 260), vh / (CARD.H + 200)) : f;
+  const fx = CARD.x + CARD.W / 2, fy = CARD.y + CARD.H / 2;
+  const tx = close ? vw / 2 - fx * K : (vw - 2000 * f) / 2, ty = close ? vh / 2 - fy * K : (vh - 985 * f) / 2;
+  stage.style.transform = `translate(${tx}px,${ty}px) scale(${K})`;
+  const px = Math.ceil((CARD.W + 2 * M) * K * devicePixelRatio);
+  cv.width = px; cv.height = Math.ceil((CARD.H + 2 * M) * K * devicePixelRatio);
+}
+
+/* ───────────────────────── playback ───────────────────────── */
+let ts = 0, speed = 1, playing = true, loop = true, last = performance.now(), scrubbing = false;
+const GAP = 800;
+const scrub = document.getElementById('scrub'), read = document.getElementById('read');
+function phase(ts) {
+  const {u, f} = state(ts);
+  if (ts >= total()) return 'gap';
+  if (f >= 0) return 'fold';
+  if (ts >= TU) return 'hold';
+  const names = [['morph', 'hologram resolves'], ['regroup', 'regroups'], ['defrag', 'defragments'], ['pop', 'boot icon'], ['y', 'card opens'], ['blip', 'frame']];
+  for (const [k, n] of names) if (u >= UNF[k][0]) return n;
+  return '';
+}
+function frame(now) {
+  const dt = Math.min(100, now - last) * speed; last = now;
+  if (playing) {
+    spin += dt;
+    if (!scrubbing) { ts += dt; if (ts > total() + GAP) { if (loop) ts = 0; else { ts = total() + GAP; setPlaying(false); } } }
+  }
+  render(ts);
+  scrub.max = Math.round(total() + GAP); if (!scrubbing) scrub.value = Math.round(ts);
+  read.textContent = `${String(Math.round(ts)).padStart(4, ' ')} ms · ${phase(ts)}${playing ? '' : ' · paused'}`;
+  requestAnimationFrame(frame);
+}
+function setPlaying(p) { playing = p; document.getElementById('bPlay').textContent = p ? 'Pause' : 'Play'; }
+function replay() { ts = 0; setPlaying(true); }
+document.getElementById('bReplay').onclick = e => { e.currentTarget.blur(); replay(); };
+const togglePlay = () => { if (!playing && ts >= total() + GAP) ts = 0; setPlaying(!playing); };   // at the end of an unlooped take, play starts over
+document.getElementById('bPlay').onclick = e => { e.currentTarget.blur(); togglePlay(); };
+document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speed = +b.dataset.s; b.blur(); document.querySelectorAll('#speeds button').forEach(x => x.classList.toggle('on', x === b)); });
+scrub.addEventListener('pointerdown', () => scrubbing = true);
+addEventListener('pointerup', () => scrubbing = false);
+scrub.addEventListener('input', () => { ts = +scrub.value; });
+scrub.addEventListener('change', () => scrub.blur());
+document.getElementById('cLoop').onchange = e => loop = e.target.checked;
+document.getElementById('cClose').onchange = e => { close = e.target.checked; fit(); };
+document.getElementById('sBg').onchange = e => { stage.className = 'bg-' + e.target.value; e.target.blur(); };
+addEventListener('keydown', e => {
+  if (e.target.matches?.('select, input[type=range]') && e.key.startsWith('Arrow')) return;   // let those keep their own arrows
+  const k = e.key.toLowerCase();
+  if (k === 'r') replay();
+  else if (k === 'p' || k === ' ') { e.preventDefault(); togglePlay(); }
+  else if (k === 'arrowright' || k === 'arrowleft') { e.preventDefault(); setPlaying(false); ts = clamp(ts + (e.shiftKey ? 100 : 1000 / 60) * (k === 'arrowright' ? 1 : -1), 0, total() + GAP); }
+  else if (k === 'z') { close = !close; document.getElementById('cClose').checked = close; fit(); }
+  else if (k === 'd') { document.body.classList.toggle('hide-ui'); fit(); }
+});
+addEventListener('resize', fit);
+const q = new URLSearchParams(location.search);
+if (q.get('bg') === 'screen') { stage.className = 'bg-screen'; document.getElementById('sBg').value = 'screen'; }
+if (q.has('full')) { close = false; document.getElementById('cClose').checked = false; }
+document.fonts.ready.then(() => { fit(); requestAnimationFrame(t => { last = t; frame(t); }); });
+</script>
+</body>
+</html>

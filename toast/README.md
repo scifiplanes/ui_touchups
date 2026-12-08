@@ -6,12 +6,13 @@ A notification toast for the in-flight HUD and how it opens and closes. It is ba
 Serve the repo root (for example `python3 -m http.server 8000`) and open http://localhost:8000/toast/, or open `index.html` directly.
 
 ## Variants
-Pick the variant in the panel, or open the page with `?v=ready`, `?v=module` or `?v=invalid`. All three share the motion and timing tables. READY and module also share the frame.
+Pick the variant in the panel, or open the page with `?v=ready`, `?v=module`, `?v=holo` or `?v=invalid`. All four share the motion and timing tables. READY, module and holo also share the frame.
 
 | Variant | |
 |---|---|
 | `ready` | The refinery **READY** toast, centred in the HUD. It unfolds outward both ways from its centre |
 | `module` | **MODULE READY TO PRINT**, a redesign of the left-docked toast in the second reference shot. It unfolds rightward from its left edge |
+| `holo` | **MODULE READY TO PRINT** with a holographic 3D model of the module, projected out past the right rail |
 | `invalid` | **TARGET INVALID**, an alert centred above the reticle. It's a simplified take on the NETWORK DIAGNOSTICS / OFFLINE alert in the third reference shot |
 
 ### Full screen
@@ -26,6 +27,13 @@ The original was an opaque black card with an orange bar down its left edge. The
 - **Panel.** 229 × 65, with the same 44 % black fill and dot grid as READY. It grows to the right for longer text.
 - **Content.** Everything is left-aligned. The 20 px printer icon sits 12 px from the panel's left edge. The title in Disket Mono (11 px, 7.1 px advance) and the item name in mono (9.4 px) start 44 px in. The key hint sits below them.
 - **Motion.** It uses the READY timings, anchored at the docked edge. A single + appears there and runs rightward, drawing the scan line. It then splits into the right-hand corner crosses as the panel opens, and the bracket fades in with the vertical opening. The dot grid fills in from left to right, and the item name decodes just behind the title. The fold reverses all of this, and the + runs back to the docked edge before it blinks off.
+
+### Module ready, with hologram
+The module toast, unchanged, with a turning holographic model of the module beside it.
+- **Placement.** The model floats past the right rail, centred 58 px out from it and level with the panel's middle. The panel keeps its size, so it still lines up with the Objectives card. It isn't drawn as a literal projection: there's no emitter or beam, the model simply resolves beside the toast.
+- **Model.** A point cloud, drawn in the page (SVG, no libraries), so it stays crisp at any zoom. Points run along the module's edges, a sparser scatter covers its faces, and a few faint strays drift around it. It's seen slightly from above (22°), with a touch of perspective, and turns once every 12 s. Points on the far side, and those on the faces, are dimmer than the near edges. A few points shimmer at any moment, and now and then the whole cloud dims to about half for a tenth of a second. There are no lines, scan lines or circles. The shape is a placeholder (`MODEL` in `index.html`) until the real module geometry is in.
+- **Colour.** The HUD's ivory by default. Tick **Cyan hologram** in the panel to compare a cyan tint, which would be a new colour for this HUD.
+- **Motion.** Once the panel is open (480–900 ms), the points resolve one by one in random order, each bright for a moment as it arrives. This stretches this variant's unfold to 900 ms. On the fold the cloud dissolves the same way in reverse (0–60 ms), and is gone before the panel starts to collapse at 70 ms. The model keeps turning while it holds, and stops when the prototype is paused. With reduced motion it doesn't turn or shimmer: it fades in and out with the rest of the toast.
 
 ### Target invalid
 This variant follows the NETWORK DIAGNOSTICS / OFFLINE alert, simplified. Sizes are in the third reference shot's pixels, which are 1.67× the other two shots' pixels.
@@ -67,10 +75,12 @@ All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, a
 | Title decodes | 420–700 | 3 scrambled glyphs run ahead of the lock |
 | Hint types on | 500–760 | linear |
 | Status blinks twice (TARGET INVALID only) | 820–1000 | off, on, off, 60 ms each, then on |
+| Hologram resolves (holo only) | 480–900 | point by point, in random order |
 
 | Fold | ms | Easing |
 |---|---|---|
 | Content flickers off | 0–100 | stepped flicker |
+| Hologram dissolves (holo only) | 0–60 | point by point, reverse of the unfold |
 | Rail ticks retract | 0–70 | inCubic |
 | Collapses to a line | 70–230 | inCubic |
 | Line shrinks to a point | 200–360 | inOutCubic |

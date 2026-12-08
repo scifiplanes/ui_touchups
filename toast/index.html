@@ -30,6 +30,15 @@
   #toast{position:absolute;width:0;height:0;transform-origin:0 0}
   #toast.hidden-ab{opacity:0!important}   /* not visibility: the text spans set their own */
   #toast > *{position:absolute;left:0;top:0}
+  /* holographic module model, projected out past the right rail (variant: holo). Drawn in toast space, so it stays crisp at any zoom */
+  #toast > .holo{display:none;width:1px;height:1px;overflow:visible;pointer-events:none;--holo:239,230,208}
+  #toast.v-holo > .holo{display:block}
+  #toast.tint-cyan > .holo{--holo:150,220,230}
+  .holo path{fill:rgb(var(--holo))}
+  .holo .back{opacity:.3}
+  .holo .front{opacity:.85}
+  .holo .dim{opacity:.4}
+  .holo .new{opacity:1}
   .panel{background:rgba(14,6,1,.44);will-change:clip-path}
   .dot{position:absolute;width:1px;height:1px;background:rgb(240,220,200)}
   .edge{height:1px;background:var(--edge)}
@@ -159,6 +168,9 @@
         <div class="rule"></div>
         <div class="xm"></div>
       </div>
+      <svg class="holo" aria-hidden="true">
+        <g class="model"><path class="back"/><path class="dim"/><path class="front"/><path class="new"/></g>
+      </svg>
     </div>
   </div>
 </div>
@@ -168,6 +180,7 @@
   <select id="sVariant" aria-label="Toast">
     <option value="ready">Refinery ready (centred)</option>
     <option value="module">Module ready to print (left-docked)</option>
+    <option value="holo">Module ready, with hologram</option>
     <option value="invalid">Target invalid (alert)</option>
   </select>
   <div class="btns" style="margin-top:8px">
@@ -192,6 +205,7 @@
   <h2>VIEW</h2>
   <div class="sl"><span>Zoom</span><input type="range" id="rZoom" min="1" max="6" step="0.1" value="3.2"><output id="oZoom"></output></div>
   <label><input type="checkbox" id="cCtx"> Full screen (in context)</label>
+  <label id="lTint"><input type="checkbox" id="cTint"> Cyan hologram</label>
   <select id="sBg" aria-label="Background">
     <option value="clean">Screenshot, toast removed</option>
     <option value="original">Screenshot, original toast</option>
@@ -239,7 +253,7 @@ const VARIANTS = {
   ready: {
     img: 'ref', stage: {w: 960, h: 480}, anchor: {x: 480.3, y: 182.5}, ax: .5,
     screen: {x: 1000.3, y: 296.5, scale: 1},   // where it sits on the full screen (screen.webp)
-    W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false, skip: ['u.flash'],
+    W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false, skip: ['u.flash', 'u.holo', 'f.holo'],
     presets: [
       {name: 'Refinery ready (reference)', title: 'READY', item: '', pre: 'Press', key: 'ALT-I', post: 'to view refinery'},
       {name: 'Print complete (sample)', title: 'PRINTED', item: '', pre: 'Press', key: 'F5', post: 'to open the Emergency Printer'},
@@ -251,11 +265,21 @@ const VARIANTS = {
   module: {
     img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
     screen: {x: 30.5, y: 491.5, scale: 1},     // on screen.webp the Objectives card starts at x 30.5
-    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, skip: ['u.flash'],
+    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, skip: ['u.flash', 'u.holo', 'f.holo'],
     presets: [
       {name: 'Module ready to print (reference)', title: 'MODULE READY TO PRINT', item: 'Leap', pre: '', key: 'F5', post: 'Open printer'},
       {name: 'Long item name (sample)', title: 'MODULE READY TO PRINT', item: 'Portable Refinery Mk II', pre: '', key: 'F5', post: 'Open printer'},
       {name: 'Different action (sample)', title: 'SCHEMA UNLOCKED', item: 'Bloom', pre: '', key: 'T', post: 'Track schema'},
+    ],
+  },
+  // the module toast with a holographic model of the module, projected out past the right rail (see HOLO below)
+  holo: {
+    img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
+    screen: {x: 30.5, y: 491.5, scale: 1},
+    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, holo: true, skip: ['u.flash'],
+    presets: [
+      {name: 'Module ready to print (reference)', title: 'MODULE READY TO PRINT', item: 'Leap', pre: '', key: 'F5', post: 'Open printer'},
+      {name: 'Long item name (sample)', title: 'MODULE READY TO PRINT', item: 'Portable Refinery Mk II', pre: '', key: 'F5', post: 'Open printer'},
     ],
   },
   // centred above the reticle like READY, in the style of the NETWORK DIAGNOSTICS / OFFLINE alert, simplified.
@@ -270,7 +294,7 @@ const VARIANTS = {
       'f.content': 'Text flickers off', 'f.y': 'Chevrons and scrim retract',
       'f.x': 'Chevrons slide in, rule shrinks to the ×', 'f.blip': 'Single × blips off',
     },
-    skip: ['u.icon', 'u.tick', 'f.tick'],
+    skip: ['u.icon', 'u.tick', 'f.tick', 'u.holo', 'f.holo'],
     presets: [
       {name: 'Target invalid', title: 'TARGET', item: '', pre: '', key: '', post: 'INVALID'},
       {name: 'With a reason (sample)', title: 'TARGET INVALID', item: '', pre: '', key: '', post: 'OUT OF RANGE'},
@@ -301,9 +325,11 @@ const UNF = [
   {k:'title', a:420, b:700, ease:'decode',     label:'Title decodes'},
   {k:'sub',   a:500, b:760, ease:'linear',     label:'Hint types on'},
   {k:'flash', a:820, b:1000, ease:'off/on/off, 60 each', label:'Status blinks twice'},   // alert only; skipped by the toasts
+  {k:'holo',  a:480, b:900, ease:'random, point by point', label:'Hologram resolves'},     // holo only
 ];
 const FLD = [
   {k:'content', a:0,   b:100, ease:'steps',      label:'Content flickers off'},
+  {k:'holo',    a:0,   b:60,  ease:'linear',     label:'Hologram dissolves'},   // holo only; gone before the collapse starts at 70
   {k:'tick',    a:0,   b:70,  ease:'inCubic',    label:'Rail ticks retract'},
   {k:'y',       a:70,  b:230, ease:'inCubic',    label:'Collapses to a line'},
   {k:'x',       a:200, b:360, ease:'inOutCubic', label:'Line shrinks to a point'},
@@ -352,10 +378,11 @@ function unfoldState(t) {
     title: P(t, UNF, 'title'), titleOn: t >= seg(UNF, 'title').a,
     sub: P(t, UNF, 'sub'),
     flash: P(t, UNF, 'flash'),
+    holo: P(t, UNF, 'holo'), holoA: 1,   // holo: share of points resolved; holoA: share still there as the fold dissolves it
     content: 1,
   };
 }
-const OPEN = {alpha:1, t:1e6, frameA:1, ox:1, oy:1, edgeA:0, tick:1, grid:1, icon:1, title:1, titleOn:true, sub:1, flash:1, content:1};
+const OPEN = {alpha:1, t:1e6, frameA:1, ox:1, oy:1, edgeA:0, tick:1, grid:1, icon:1, title:1, titleOn:true, sub:1, flash:1, holo:1, holoA:1, content:1};
 
 function foldState(t, S) {
   if (reduced) return {...S, alpha: S.alpha * (1 - clamp(t / 150))};
@@ -364,6 +391,7 @@ function foldState(t, S) {
   return {
     ...S,
     content: S.content * off(P(t, FLD, 'content'), PAT_OFF),
+    holoA: S.holoA * (1 - P(t, FLD, 'holo')),
     tick: S.tick * (1 - E.inCubic(P(t, FLD, 'tick'))),
     oy: S.oy * (1 - E.inCubic(P(t, FLD, 'y'))),
     ox: S.ox * (1 - E.inOutCubic(P(t, FLD, 'x'))),
@@ -516,6 +544,8 @@ function render(s) {
     crosses[i].style.opacity = hidden ? 0 : .55 * s.frameA;
   });
 
+  if (V.holo) renderHolo(s, R);
+
   // dot grid, centre-out with a little flicker on arrival
   const q = Math.floor(s.t / 30);
   for (const d of dots) {
@@ -553,6 +583,70 @@ function render(s) {
   });
   const ka = clamp((m - keyStart) / 2);
   keyEl.style.borderColor = `rgba(222,210,198,${.2 * (ka >= 1 ? 1 : ka > 0 ? (hash(9, sq) > .5 ? 1 : .3) : 0)})`;
+}
+
+/* ───────────────────────── hologram (variant: holo) ─────────────────────────
+   A point cloud of the module (placeholder shape, y up, about −1…1): points along its edges, a sparser scatter over its faces
+   and a few strays around it. Seen slightly from above and turned slowly. Not a literal projection: no emitter, beam,
+   scan lines or sweep. Unfold: the points resolve one by one in random order. Fold: they dissolve the same way, in reverse. */
+const HOLO = {
+  S: 40,              // px per model unit
+  gap: 58,            // model centre, this far right of the right rail
+  elev: 22 * Math.PI / 180,
+  turn: 12000,        // ms per revolution
+  step: .05,          // spacing of points along an edge, in model units
+};
+const MODEL = (() => {
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const P = [], add = (x, y, z, kind = 0) => P.push({v: [x, y, z], thr: rnd(), kind});
+  const line = (a, b) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / HOLO.step));
+    for (let i = 0; i <= n; i++) { const k = i / n; add(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); } };
+  const quad = (a, b, c, n) => { for (let i = 0; i < n; i++) { const u = rnd(), w = rnd();   // a scatter over the face a + u(b−a) + w(c−a)
+    add(a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w, a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w, 1); } };
+  const ringPts = (n, r, y, rot) => [...Array(n)].map((_, i) => { const a = rot + i / n * 2 * Math.PI; return [r * Math.cos(a), y, r * Math.sin(a)]; });
+  const prism = (n, r, y0, y1, every = 1, rot = 0, fill = 0) => {
+    const A = ringPts(n, r, y0, rot), B = ringPts(n, r, y1, rot);
+    for (let i = 0; i < n; i++) { line(A[i], A[(i + 1) % n]); line(B[i], B[(i + 1) % n]); if (i % every === 0) line(A[i], B[i]); if (fill) quad(A[i], A[(i + 1) % n], B[i], fill); }
+  };
+  const box = (cx, cy, cz, w, h, d, fill = 0) => {
+    const c = (x, y, z) => [cx + x * w / 2, cy + y * h / 2, cz + z * d / 2];
+    const K = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let i = 0; i < 4; i++) { const [x0, z0] = K[i], [x1, z1] = K[(i + 1) % 4];
+      line(c(x0, -1, z0), c(x1, -1, z1)); line(c(x0, 1, z0), c(x1, 1, z1)); line(c(x0, -1, z0), c(x0, 1, z0));
+      if (fill) quad(c(x0, -1, z0), c(x1, -1, z1), c(x0, 1, z0), fill); }
+  };
+  prism(8, .72, -1, -.88, 1, Math.PI / 8);     // base plate
+  box(0, -.38, 0, 1.1, .96, .8, 26);           // body
+  box(.69, -.42, 0, .12, .5, .5); box(-.69, -.42, 0, .12, .5, .5);   // side fins
+  prism(6, .44, .1, .5, 1, Math.PI / 6, 6);    // housing
+  prism(12, .21, .5, 1, 3);                    // top column
+  for (const [a, b] of ringPts(12, .3, .78, 0).map((p, i, R) => [p, R[(i + 1) % 12]])) line(a, b);   // column collar
+  for (let i = 0; i < 46; i++) { const a = rnd() * 2 * Math.PI, r = .55 + rnd() * .5; add(r * Math.cos(a), -1.05 + rnd() * 2.2, r * Math.sin(a), 2); }   // strays
+  return P;
+})();
+let spin = 0;                                // ambient clock for the turn and the shimmer; stops with pause
+const holoEl = $('.holo'), hq = sel => holoEl.querySelector(sel);
+const hEls = {back: hq('.back'), dim: hq('.dim'), front: hq('.front'), neu: hq('.new'), model: hq('.model')};
+function renderHolo(s, R) {
+  const cx = R + G.rail + .5 + HOLO.gap, cy = 0, {S, elev} = HOLO;
+  const ce = Math.cos(elev), se = Math.sin(elev), th = spin / HOLO.turn * 2 * Math.PI, ct = Math.cos(th), st = Math.sin(th);
+  // unfold: a point is there once the progress passes its threshold, and bright for a moment as it arrives;
+  // fold: the same thresholds, from the top down, so points leave in the reverse of the order they came
+  const shown = Math.min(s.holo, s.holoA), q = Math.floor(spin / 140);
+  const out = {back: '', dim: '', front: '', neu: ''};
+  MODEL.forEach((pt, i) => {
+    const t = pt.thr * .9;
+    if (shown <= t) return;
+    const [x, y, z] = pt.v, xr = x * ct + z * st, zr = -x * st + z * ct, depth = zr * ce + y * se, f = 1 / (1 - depth * .1);
+    const px = cx + xr * S * f, py = cy + (-y * ce + zr * se) * S * f, sz = depth < -.05 ? .75 : .95;
+    const key = shown < 1 && shown - t < .06 ? 'neu'
+      : pt.kind === 2 || (!reduced && hash(i, q) > .9) ? 'dim'          // strays stay faint; the rest shimmer a little
+      : depth < -.05 || pt.kind === 1 ? 'back' : 'front';
+    out[key] += `M${(px - sz / 2).toFixed(2)},${(py - sz / 2).toFixed(2)}h${sz}v${sz}h-${sz}z`;
+  });
+  for (const k in out) hEls[k].setAttribute('d', out[k]);
+  // the occasional dropout, as holograms do
+  hEls.model.style.opacity = !reduced && hash(7, Math.floor(spin / 110)) > .965 ? .45 : 1;
 }
 
 /* ───────────────────────── playback ───────────────────────── */
@@ -622,6 +716,7 @@ function replay() { mode = 'seq'; ts = 0; playing = true; syncPlay(); }
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(100, now - last) * speed; last = now;
+  if (playing && !reduced) spin += dt;   // reduced motion: the model holds still
   if (mode === 'seq') {
     if (playing) {
       ts += dt;
@@ -732,6 +827,8 @@ function setVariant(key) {
   $('#sVariant').value = key;
   toast.classList.toggle('v-left', V.layout === 'left');
   toast.classList.toggle('v-alert', V.layout === 'alert');
+  toast.classList.toggle('v-holo', !!V.holo);
+  $('#lTint').style.display = V.holo ? '' : 'none';
   subEl.style.backgroundColor = '';
   railL.classList.toggle('bracket', V.dock);
   // arm runs from the rail's outer edge to the crosses' centre line, inclusive
@@ -763,6 +860,7 @@ bindRange('#rTout', '#oTout', v => v.toFixed(2), v => tempoOut = v);
 bindRange('#rHold', '#oHold', v => (v / 1000).toFixed(1) + 's', v => hold = v);
 bindRange('#rZoom', '#oZoom', v => v.toFixed(1) + '×', v => { zoom = v; fit(); });
 $('#cCtx').onchange = e => setCtx(e.target.checked);
+$('#cTint').onchange = e => { toast.classList.toggle('tint-cyan', e.target.checked); e.target.blur(); };
 $('#sBg').onchange = e => { bgMode = e.target.value; setBg(); };
 $('#sVariant').onchange = e => setVariant(e.target.value);
 let scrubbing = false;
