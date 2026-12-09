@@ -25,7 +25,7 @@
   .label,.cap{position:absolute;left:0;width:300px;text-align:center;white-space:pre;color:var(--cream);text-transform:uppercase}
   .label{top:258px;font-size:15px;letter-spacing:2.4px;margin-right:-2.4px}
   .cap{top:223px;font-size:8.5px;letter-spacing:1.8px;color:rgba(238,220,176,.62)}
-  .tabk{position:absolute;left:244px;top:-19px;width:56px;text-align:center;font-size:10px;letter-spacing:1.2px;color:#120b06}
+  .tabk{position:absolute;left:244px;top:-21px;width:56.7px;height:21.7px;line-height:21.7px;text-align:center;font-size:14px;letter-spacing:1.6px;text-indent:1.6px;color:#120b06}
 
   /* controls */
   #bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:14px;align-items:center;padding:10px 18px;background:var(--ui-bg);border-top:1px solid rgba(239,230,208,.12);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
@@ -68,6 +68,7 @@ const M = 60;                                   // canvas margin around the card
 const IC = {x: 150, y: 120};                    // icon / hologram centre, card-local
 const DROP = 26;                                // side drops under the top edge, uprights over the bottom edge
 const TAB = {x: 244, y: -21, w: 56, h: 21};     // the solid tab on the top-right corner
+const KEY_PULSE = {period: 1000, on: .6, low: .3};   // the key's blink once it is on: each second, full for 60 % of the beat, then 30 % opacity
 const BAR = {x: 85, y: 214, w: 130, h: 8};      // boot progress bar
 const CREAM = [238, 220, 176], ORANGE = [242, 86, 26];
 const DI = {d: 40, r: 32, s: 2.4};              // diamonds: centre offset, half-diagonal, lattice step
@@ -184,6 +185,16 @@ function state(ts) {
   if (ts < total()) return {u: TU, f: ts - TU - hold};
   return {u: TU, f: TF};
 }
+// The key's pulse, as an opacity multiplier: 1 until the key has landed, then a hard blink with no fade: full for the
+// first KEY_PULSE.on of each beat, KEY_PULSE.low for the rest. A beat starts at full, so the first one picks up from
+// the key's flicker-on.
+// At the fold it freezes at its last value, so the flicker-off starts from there. Off (held at 1) under reduced motion.
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function keyAlpha(ts, f) {
+  const t = (f >= 0 ? TU + hold : ts) - UNF.key[1];
+  if (t < 0 || reduceMotion.matches) return 1;
+  return (t % KEY_PULSE.period) / KEY_PULSE.period < KEY_PULSE.on ? 1 : KEY_PULSE.low;
+}
 
 /* ───────────────────────── drawing ───────────────────────── */
 const cv = document.getElementById('cv'), cx2 = cv.getContext('2d');
@@ -249,9 +260,13 @@ function render(ts) {
   // the seed +: alone at first, then gone once the line has spread
   const plusA = blipA * (1 - clamp(ox * 6));
   if (plusA > 0) { cx2.fillStyle = rgba(CREAM, plusA); cx2.fillRect(mx - 5.5, my - .7, 11, 1.4); cx2.fillRect(mx - .7, my - 5.5, 1.4, 11); }
-  // tab
+  // tab: flush with the outer edge of the frame line (half its 1.4 px stroke past the card), sitting on the top line.
+  // The tab itself stays flat; only the key on it pulses (see renderText).
   const tabA = on(P(u, UNF.tab), PAT_ON) * fo('grid') * (oy > .97 ? 1 : 0);
-  if (tabA > 0) { cx2.fillStyle = rgba(CREAM, tabA); const sl = E.outCubic(P(u, UNF.tab)); cx2.fillRect(TAB.x + TAB.w * (1 - sl), TAB.y, TAB.w * sl, TAB.h); }
+  if (tabA > 0) {
+    const sl = E.outCubic(P(u, UNF.tab)), x1 = W + .7, x0 = mix(x1, TAB.x, sl);
+    cx2.fillStyle = rgba(CREAM, tabA); cx2.fillRect(x0, TAB.y, x1 - x0, .7 - TAB.y);
+  }
 
   // ── boot icon and hologram (inside the card only)
   if (oy > .02) {
@@ -270,7 +285,7 @@ function render(ts) {
     }
     cx2.restore();
   }
-  renderText(u, f, oy);
+  renderText(u, f, oy, keyAlpha(ts, f));
 }
 
 function drawBoot(u, f, fo) {
@@ -367,7 +382,7 @@ function drawHolo(u, f) {
 /* text: BOOTING types on (its dots cycle), decodes to the module's name; caption types where the bar was; key on the tab */
 const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%&*+/<>=?';
 let MAKER = 'KEEP', NAME = 'LEAP', CAPTION = 'MODULE READY TO PRINT', KEY = 'F5';
-function renderText(u, f, oy) {
+function renderText(u, f, oy, ka) {
   const tOff = f < 0 ? 1 : off(P(f, FLD.text), PAT_OFF);
   const vis = oy >= 1 ? tOff : 0;
   // label
@@ -385,7 +400,7 @@ function renderText(u, f, oy) {
   const pC = P(u, UNF.cap), nC = Math.floor(pC * CAPTION.length + 1e-6);
   capEl.textContent = CAPTION.slice(0, nC) + (pC > 0 && pC < 1 ? '▌' : ''); capEl.style.opacity = vis;
   // key on the tab
-  tabkEl.textContent = KEY; tabkEl.style.opacity = on(P(u, UNF.key), PAT_ON) * vis;
+  tabkEl.textContent = KEY; tabkEl.style.opacity = on(P(u, UNF.key), PAT_ON) * vis * ka;
 }
 
 /* ───────────────────────── view ───────────────────────── */

@@ -19,16 +19,16 @@ Serve the repo root and open http://localhost:8000/holo-card/ (see the repo READ
 | 3300–4100 | **Hologram.** The halo's dots lift off and fly into the module's point cloud, changing from orange to cream as they arrive. At the same time (3300–3650) the logo and its outline shrink into a badge in the card's top-left corner |
 | 3420–3880 | KEEP decodes to the module's name (LEAP). MODULE READY TO PRINT types in where the bar was, and the key (F5) appears on the tab |
 
-It then holds for 2.6 s with the hologram turning, once every 12 s.
+It then holds for 2.6 s with the hologram turning, once every 12 s. From 3880 the key blinks once a second until the fold: F5 is at full opacity for 600 ms, then cuts to 30 % for 400 ms, with no fade, glow or change of size. At the fold it flickers off from whichever state it is in. The blink is off under reduced motion.
 
 **Fold, 530 ms.** The point cloud dissolves in reverse order of arrival (0–180) and the text flickers off (0–120). The grid, dots, tab and logo badge go (80–180), the card closes to a line (160–330), the line shrinks to a + (300–470), and the + blinks off.
 
 ## Look
-- **Card.** 300 × 300 at the 2000 px reference scale, docked on the left under the Objectives panel and lined up with its card (x 33, y 236), near black at 86 %. Cream frame (238, 220, 176) with full top and bottom edges and short side drops, as in the storyboard, plus a faint dark halo so it holds on bright sky. A faint 3 × 3 grid over a subtle dot grid (1 px cream dots at 13 %, on the toasts' 20.9 px pitch, filling in from the centre out with the grid), and a solid cream tab on the top-right corner that carries the key.
+- **Card.** 300 × 300 at the 2000 px reference scale, docked on the left under the Objectives panel and lined up with its card (x 33, y 236), near black at 86 %. Cream frame (238, 220, 176) with full top and bottom edges and short side drops, as in the storyboard, plus a faint dark halo so it holds on bright sky. A faint 3 × 3 grid over a subtle dot grid (1 px cream dots at 13 %, on the toasts' 20.9 px pitch, filling in from the centre out with the grid), and a solid cream tab on the top-right corner that carries the key. The tab sits flush with the outer edge of the frame line and runs into the top line.
 - **Boot icon.** EVE orange. Diamonds, dots and blocks are all diamonds, and the solid ones carry two darker stacked copies, as in the video.
 - **Hologram.** A point cloud only: points along the module's edges, a sparse scatter on its faces and a few strays. No lines, beams, scan lines or circles. Seen slightly from above, with far-side points dimmer and a light shimmer. The shape is a placeholder (`MODEL` in `index.html`).
 - **Manufacturer logo.** `keep.png` (white on transparent), tinted cream: 66 px inside a 70 px outline diamond during its beat, then a 15 px badge in the top-left corner. Swap the file and `MAKER` in `index.html` for another manufacturer.
-- **Type.** Disket Mono. The label is 15 px, the caption 8.5 px.
+- **Type.** Disket Mono. The label is 15 px, the key 14 px, the caption 8.5 px.
 
 ## Controls
 | | |
