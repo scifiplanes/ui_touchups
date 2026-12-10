@@ -73,7 +73,6 @@ const BAR = {x: 85, y: 214, w: 130, h: 8};      // boot progress bar
 const CREAM = [238, 220, 176], ORANGE = [242, 86, 26];
 const DI = {d: 40, r: 32, s: 2.4};              // diamonds: centre offset, half-diagonal, lattice step
 const HALO_R = 62, CORE_R = 9;
-const LOGO = {r: 70, d: 66, badge: {x: 27, y: 28, r: 15}};   // outline half-diagonal, logo diameter, corner badge
 
 /* ───────────────────────── timeline: one table drives everything ─────────────────────────
    Unfold: the frame opens like the toasts (+ → line → card), the boot icon defragments, then its lattice
@@ -92,15 +91,12 @@ const UNF = {
   regroup:[1520, 1960], // lattice converges into one big diamond halo
   core:   [1900, 2120], // a small solid diamond pops at the centre
   pulse:  [2120, 2450], // a wave runs out through the halo
-  logo:   [2450, 2800], // the core opens into a diamond outline holding the manufacturer's logo
-  maker:  [2470, 2700], // BOOTING… decodes to the manufacturer (KEEP)
-  morph:  [3300, 4100], // halo dots fly into the module's point cloud
-  badge:  [3300, 3650], // the logo shrinks into a badge in the top-left corner
-  text:   [3420, 3760], // KEEP decodes to the module's name
-  cap:    [3560, 3860], // caption types where the bar was
-  key:    [3760, 3880], // key appears on the tab
+  morph:  [2500, 3300], // halo dots fly into the module's point cloud, the core going with them
+  text:   [2620, 2960], // BOOTING… decodes to the module's name
+  cap:    [2760, 3060], // caption types where the bar was
+  key:    [2960, 3080], // key appears on the tab
 };
-const TU = 4100;
+const TU = 3300;
 const FLD = {
   holo:   [0, 180],     // point cloud dissolves
   text:   [0, 120],
@@ -272,10 +268,9 @@ function render(ts) {
   if (oy > .02) {
     cx2.save(); cx2.beginPath(); cx2.rect(mx - hl, my - hh, 2 * hl, 2 * hh); cx2.clip();
     drawBoot(u, f, fo);
-    drawLogo(u, f, fo);
     drawHolo(u, f);
-    // progress bar: an outline that fills in uneven steps, gone as the caption takes its slot
-    const barIn = on(P(u, [UNF.boot[0], UNF.boot[0] + 120]), PAT_ON), barOut = 1 - clamp((u - UNF.logo[0]) / 120);
+    // progress bar: an outline that fills in uneven steps, gone once full, before the caption takes its slot
+    const barIn = on(P(u, [UNF.boot[0], UNF.boot[0] + 120]), PAT_ON), barOut = 1 - clamp((u - UNF.bar[1]) / 120);
     const barA = barIn * barOut * fo('text');
     if (barA > 0) {
       const p = P(u, UNF.bar), steps = [0, .12, .14, .38, .41, .44, .7, .72, .93, 1];
@@ -290,7 +285,7 @@ function render(ts) {
 
 function drawBoot(u, f, fo) {
   const pSeed = P(u, UNF.seed), pPop = P(u, UNF.pop), pDef = P(u, UNF.defrag), pReg = P(u, UNF.regroup),
-        pCore = P(u, UNF.core), pPulse = P(u, UNF.pulse), pMorph = P(u, UNF.morph), pLogo = P(u, UNF.logo);
+        pCore = P(u, UNF.core), pPulse = P(u, UNF.pulse), pMorph = P(u, UNF.morph);
   const fade = fo('holo');
   // seeds: four dots blink where the diamonds will be
   if (pSeed > 0 && pPop < .3) {
@@ -318,7 +313,7 @@ function drawBoot(u, f, fo) {
       let a = mix(1, .55 + .45 * d.tone, dl) * mix(1, .7, clamp((pDef - .6) / .4));   // halftone, then a little dimmer
       a = mix(a, .3, rl) * (hash(i, q) > .93 ? .45 : 1);
       if (pulseR > 0) a += .6 * Math.exp(-Math.pow((d.dd - pulseR) / 5, 2));
-      a *= mix(1, .35, E.outCubic(pLogo)) * (1 - E.outCubic(pMorph)) * fade;   // dim behind the logo, then away into the hologram
+      a *= (1 - E.outCubic(pMorph)) * fade;                         // away into the hologram
       if (a <= .01) continue;
       if (d.block && dl > .25 && rl < 1) {                          // blocks: small stacked diamonds on the axes
         const ba = clamp((dl - .25) / .2) * (1 - rl) * fade * (1 - pMorph);
@@ -327,31 +322,12 @@ function drawBoot(u, f, fo) {
       cx2.fillStyle = rgba(ORANGE, Math.min(1, a)); cx2.beginPath(); diamond(x, y, size / 2); cx2.fill();
     }
   }
-  // core: a small stacked diamond at the centre, pulsing once, then it opens into the logo's outline
+  // core: a small stacked diamond at the centre, pulsing once, then gone as the halo lifts into the hologram
   if (pCore > 0) {
     const sc = E.outBack(pCore), glow = pPulse > 0 && pPulse < 1 ? Math.sin(pPulse * Math.PI) : 0;
-    const a = (1 - clamp(pLogo / .2)) * fade;
+    const a = (1 - E.outCubic(clamp(pMorph / .3))) * fade;
     if (a > 0) stackedDiamond(IC.x, IC.y, CORE_R * sc * (1 + .25 * glow), a, 3 * sc);
   }
-}
-
-/* manufacturer: the core opens into a cream diamond outline and the logo flickers on inside it, as in the storyboard's
-   second frame. When the hologram arrives, outline and logo shrink into a badge in the card's top-left corner. */
-const logoImg = new Image(), logoTint = document.createElement('canvas');
-logoImg.onload = () => { logoTint.width = logoImg.width; logoTint.height = logoImg.height; const g = logoTint.getContext('2d');
-  g.drawImage(logoImg, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgba(CREAM, 1); g.fillRect(0, 0, logoTint.width, logoTint.height); };
-logoImg.src = 'keep.png';
-function drawLogo(u, f, fo) {
-  const pL = P(u, UNF.logo);
-  if (pL <= 0) return;
-  const pB = E.inOutCubic(P(u, UNF.badge)), out = fo('grid');
-  const grow = E.outBack(clamp(pL / .5));
-  const x = mix(IC.x, LOGO.badge.x, pB), y = mix(IC.y, LOGO.badge.y, pB);
-  const r = mix(mix(CORE_R, LOGO.r, grow), LOGO.badge.r, pB), k = r / LOGO.r;
-  const lineA = on(clamp(pL / .15), PAT_ON) * out;
-  cx2.strokeStyle = rgba(CREAM, .9 * lineA); cx2.lineWidth = mix(1.3, 1, pB); cx2.beginPath(); diamond(x, y, r); cx2.stroke();
-  const la = on(clamp((pL - .35) / .4), PAT_ON) * out * mix(1, .85, pB);
-  if (la > 0 && logoTint.width) { const d = LOGO.d * k; cx2.globalAlpha = la; cx2.drawImage(logoTint, x - d / 2, y - d / 2, d, d); cx2.globalAlpha = 1; }
 }
 
 function drawHolo(u, f) {
@@ -381,20 +357,20 @@ function drawHolo(u, f) {
 
 /* text: BOOTING types on (its dots cycle), decodes to the module's name; caption types where the bar was; key on the tab */
 const GLYPHS = 'ABCDEFGHJKLMNPRSTUVXYZ0123456789#%&*+/<>=?';
-let MAKER = 'KEEP', NAME = 'LEAP', CAPTION = 'MODULE READY TO PRINT', KEY = 'F5';
+let NAME = 'LEAP', CAPTION = 'MODULE READY TO PRINT', KEY = 'F5';
 function renderText(u, f, oy, ka) {
   const tOff = f < 0 ? 1 : off(P(f, FLD.text), PAT_OFF);
   const vis = oy >= 1 ? tOff : 0;
   // label
   let s = '';
-  const pB = P(u, UNF.boot), pM = P(u, UNF.maker), pT = P(u, UNF.text);
+  const pB = P(u, UNF.boot), pT = P(u, UNF.text);
   const decode = (word, p, seed) => { let o = ''; const locked = Math.floor(p * word.length + 1e-6), sq = Math.floor(u / 35);
     for (let i = 0; i < word.length; i++) o += i < locked ? word[i] : p < 1 && i < locked + 3 ? GLYPHS[Math.floor(hash(i + seed, sq) * GLYPHS.length)] : ' ';
     return o.trimEnd(); };
-  if (pM <= 0) {
+  if (pT <= 0) {
     const base = 'BOOTING', n = Math.floor(pB * base.length + 1e-6);
     s = base.slice(0, n) + (pB >= 1 ? '.'.repeat(1 + Math.floor(u / 260) % 3).padEnd(3, ' ') : '');
-  } else s = pT <= 0 ? decode(MAKER, pM, 11) : decode(NAME, pT, 3);
+  } else s = decode(NAME, pT, 3);
   labelEl.textContent = s; labelEl.style.opacity = vis;
   // caption
   const pC = P(u, UNF.cap), nC = Math.floor(pC * CAPTION.length + 1e-6);

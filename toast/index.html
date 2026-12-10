@@ -72,6 +72,20 @@
   .v-left .sub{transform:none;left:44px!important;top:7.5px!important}
   .v-left .key{margin-left:0}
 
+  /* components variant: the docked toast, led by the first component's icon, with the rest of the batch as a tray under its name.
+     Icons in the style of the component icon set: a solid outline over a dithered body, detail lines on top */
+  .row1 .ic-part,.tray{display:none}
+  .v-tray .row1 .ic-module{display:none}
+  .v-tray .row1 .ic-part{display:block;width:34px;height:34px}
+  .v-tray .tray{display:flex;align-items:center;gap:5px}
+  .v-tray .sub{left:58px!important}
+  .part .b{fill:url(#dith);stroke:rgba(236,230,220,.92);stroke-linejoin:round}
+  .part .d{fill:none;stroke:rgba(236,230,220,.6)}
+  .ic-part .b{stroke-width:.75} .ic-part .d{stroke-width:.6}
+  .v-tray .tray svg{display:block;width:13px;height:13px}   /* over .v-left .row1 svg */
+  .tray .b{stroke-width:1.5} .tray .d{stroke-width:1.1}
+  .tray .more{font-family:var(--mono);font-size:9.4px;line-height:1;color:rgba(222,210,198,.6);margin-left:1px;letter-spacing:var(--sub-ls,0)}
+
   /* alert variant (target invalid): split < > chevrons, an × above and below, two text lines around a rule; no panel */
   .alert{display:none}
   .v-alert .alert{display:block}
@@ -132,6 +146,10 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <!-- the component icons' dither: a checker of small squares, in the icon's 24-unit space -->
+  <pattern id="dith" width="1.5" height="1.5" patternUnits="userSpaceOnUse"><rect width=".75" height=".75" fill="rgba(236,230,220,.5)"/><rect x=".75" y=".75" width=".75" height=".75" fill="rgba(236,230,220,.5)"/></pattern>
+</defs></svg>
 <div id="view">
   <div id="stage">
     <div id="toast" aria-live="polite">
@@ -155,7 +173,8 @@
           <polygon points="1,8 10,4.2 17,7.6 8,11.4" fill="#f6f3ee"/>
           <polygon points="1,5 10,1.2 17,4.6 8,8.4" fill="rgba(214,208,202,.62)"/>
         </svg>
-        <div class="tcol"><span class="title"></span><span class="item"></span></div>
+        <svg class="ic-part part" viewBox="0 0 24 24" role="img"></svg>
+        <div class="tcol"><span class="title"></span><span class="item"></span><span class="tray" aria-hidden="true"></span></div>
       </div>
       <div class="sub"></div>
       <div class="alert">
@@ -181,6 +200,7 @@
     <option value="ready">Refinery ready (centred)</option>
     <option value="module">Module ready to print (left-docked)</option>
     <option value="holo">Module ready, with hologram</option>
+    <option value="components">Components ready (left-docked)</option>
     <option value="invalid">Target invalid (alert)</option>
   </select>
   <div class="btns" style="margin-top:8px">
@@ -253,7 +273,7 @@ const VARIANTS = {
   ready: {
     img: 'ref', stage: {w: 960, h: 480}, anchor: {x: 480.3, y: 182.5}, ax: .5,
     screen: {x: 1000.3, y: 296.5, scale: 1},   // where it sits on the full screen (screen.webp)
-    W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false, skip: ['u.flash', 'u.holo', 'f.holo'],
+    W: 195.4, H: 59, titleFS: 12, titleAdv: 8, layout: 'center', dock: false, skip: ['u.flash', 'u.holo', 'f.holo', 'u.tray'],
     presets: [
       {name: 'Refinery ready (reference)', title: 'READY', item: '', pre: 'Press', key: 'ALT-I', post: 'to view refinery'},
       {name: 'Print complete (sample)', title: 'PRINTED', item: '', pre: 'Press', key: 'F5', post: 'to open the Emergency Printer'},
@@ -265,7 +285,7 @@ const VARIANTS = {
   module: {
     img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
     screen: {x: 30.5, y: 491.5, scale: 1},     // on screen.webp the Objectives card starts at x 30.5
-    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, skip: ['u.flash', 'u.holo', 'f.holo'],
+    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, skip: ['u.flash', 'u.holo', 'f.holo', 'u.tray'],
     presets: [
       {name: 'Module ready to print (reference)', title: 'MODULE READY TO PRINT', item: 'Leap', pre: '', key: 'F5', post: 'Open printer'},
       {name: 'Long item name (sample)', title: 'MODULE READY TO PRINT', item: 'Portable Refinery Mk II', pre: '', key: 'F5', post: 'Open printer'},
@@ -276,10 +296,23 @@ const VARIANTS = {
   holo: {
     img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
     screen: {x: 30.5, y: 491.5, scale: 1},
-    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, holo: true, skip: ['u.flash'],
+    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, holo: true, skip: ['u.flash', 'u.tray'],
     presets: [
       {name: 'Module ready to print (reference)', title: 'MODULE READY TO PRINT', item: 'Leap', pre: '', key: 'F5', post: 'Open printer'},
       {name: 'Long item name (sample)', title: 'MODULE READY TO PRINT', item: 'Portable Refinery Mk II', pre: '', key: 'F5', post: 'Open printer'},
+    ],
+  },
+  // the module toast for components: led by the first component's icon, the rest of the batch as a tray of small icons
+  // under its name (up to TRAY_MAX, then +N). The panel keeps its top edge under the Objectives card and grows downward.
+  components: {
+    img: 'module-ref', stage: {w: 720, h: 480}, anchor: {x: 23, y: 277.5}, ax: 0,
+    screen: {x: 30.5, y: 491.5, scale: 1},
+    W: 229, H: 65, titleFS: 11, titleAdv: 7.1, layout: 'left', dock: true, tray: true, skip: ['u.flash', 'u.holo', 'f.holo'],
+    presets: [
+      {name: 'One component', title: 'COMPONENT READY TO PRINT', parts: [['antenna', 1]], pre: '', key: 'F5', post: 'Open printer'},
+      {name: 'One component, several of it', title: 'COMPONENT READY TO PRINT', parts: [['thruster', 4]], pre: '', key: 'F5', post: 'Open printer'},
+      {name: 'Four components', title: 'COMPONENTS READY TO PRINT', parts: [['antenna', 2], ['booster', 1], ['cargo', 1], ['thruster', 4]], pre: '', key: 'F5', post: 'Open printer'},
+      {name: 'Seven components', title: 'COMPONENTS READY TO PRINT', parts: [['cargo', 1], ['antenna', 2], ['booster', 1], ['thruster', 4], ['hatch', 1], ['engine', 1], ['headlight', 3]], pre: '', key: 'F5', post: 'Open printer'},
     ],
   },
   // centred above the reticle like READY, in the style of the NETWORK DIAGNOSTICS / OFFLINE alert, simplified.
@@ -294,7 +327,7 @@ const VARIANTS = {
       'f.content': 'Text flickers off', 'f.y': 'Chevrons and scrim retract',
       'f.x': 'Chevrons slide in, rule shrinks to the ×', 'f.blip': 'Single × blips off',
     },
-    skip: ['u.icon', 'u.tick', 'f.tick', 'u.holo', 'f.holo'],
+    skip: ['u.icon', 'u.tick', 'f.tick', 'u.holo', 'f.holo', 'u.tray'],
     presets: [
       {name: 'Target invalid', title: 'TARGET', item: '', pre: '', key: '', post: 'INVALID'},
       {name: 'With a reason (sample)', title: 'TARGET INVALID', item: '', pre: '', key: '', post: 'OUT OF RANGE'},
@@ -302,6 +335,20 @@ const VARIANTS = {
     ],
   },
 };
+/* Component icons: placeholders in the style of the component icon set (24-unit grid): b = the body, outlined over the
+   dither; d = detail lines. Swap for the real icons */
+const PARTS = {
+  antenna:   {name: 'Antenna',         b: 'M7 3h10v15H7z', d: 'M10 6h4v9h-4zM9 18v3M15 18v3M7 21h3M14 21h3'},
+  booster:   {name: 'Booster',         b: 'M6 10l3-6h6l3 6v10H6z', d: 'M15 11a3 3 0 1 1-6 0a3 3 0 1 1 6 0M6 17h12'},
+  cargo:     {name: 'Cargo Container', b: 'M4 3h16v18H4z', d: 'M6.5 5.5h11v8h-11zM6.5 17h11M9 9.5l2-1.5 2 2 2-1.5'},
+  thruster:  {name: 'Thruster',        b: 'M5 6h14l2.5 3.5v5L19 18H5l-2.5-3.5v-5z', d: 'M7 9h10M7 15h10'},
+  hatch:     {name: 'Hatch',           b: 'M8 2h8v20H8z', d: 'M10 5h4v13h-4zM12 8v7'},
+  engine:    {name: 'Engine',          b: 'M9 3h6v4h2v12h-2v2H9v-2H7V7h2z', d: 'M9 10h6M9 14h6'},
+  headlight: {name: 'Headlight',       b: 'M2 8h20v8H2z', d: 'M8.5 8v8M15.5 8v8M4 12h3M10.5 12h3M17 12h3'},
+};
+const partSvg = id => `<path class="b" d="${PARTS[id].b}"/><path class="d" d="${PARTS[id].d}"/>`;
+const TRAY_MAX = 4;   // tray icons before the rest become +N
+
 /* alert geometry, from the reference (its own pixels): chevron halves run from the tip, 6.9 px off the midline,
    52 px inward and 90.75 px out; strips are 14 px wide across (the reference's 17, a touch lighter). The reference's
    × marks above and below the text are left out. The text keeps its size, but the rest of the frame is drawn at FRAME
@@ -326,6 +373,7 @@ const UNF = [
   {k:'sub',   a:500, b:760, ease:'linear',     label:'Hint types on'},
   {k:'flash', a:820, b:1000, ease:'off/on/off, 60 each', label:'Status blinks twice'},   // alert only; skipped by the toasts
   {k:'holo',  a:480, b:900, ease:'random, point by point', label:'Hologram resolves'},     // holo only
+  {k:'tray',  a:560, b:820, ease:'steps, left to right', label:'Tray icons flicker on'},   // components only
 ];
 const FLD = [
   {k:'content', a:0,   b:100, ease:'steps',      label:'Content flickers off'},
@@ -378,11 +426,12 @@ function unfoldState(t) {
     title: P(t, UNF, 'title'), titleOn: t >= seg(UNF, 'title').a,
     sub: P(t, UNF, 'sub'),
     flash: P(t, UNF, 'flash'),
+    tray: P(t, UNF, 'tray'),
     holo: P(t, UNF, 'holo'), holoA: 1,   // holo: share of points resolved; holoA: share still there as the fold dissolves it
     content: 1,
   };
 }
-const OPEN = {alpha:1, t:1e6, frameA:1, ox:1, oy:1, edgeA:0, tick:1, grid:1, icon:1, title:1, titleOn:true, sub:1, flash:1, holo:1, holoA:1, content:1};
+const OPEN = {alpha:1, t:1e6, frameA:1, ox:1, oy:1, edgeA:0, tick:1, grid:1, icon:1, title:1, titleOn:true, sub:1, flash:1, tray:1, holo:1, holoA:1, content:1};
 
 function foldState(t, S) {
   if (reduced) return {...S, alpha: S.alpha * (1 - clamp(t / 150))};
@@ -406,13 +455,27 @@ const $ = s => document.querySelector(s);
 const toast = $('#toast'), panel = $('.panel'), et = $('.et'), eb = $('.eb');
 const railL = $('.rail.l'), railR = $('.rail.r'), crosses = [...document.querySelectorAll('.cross')];
 const row1 = $('.row1'), titleEl = $('.title'), itemEl = $('.item'), subEl = $('.sub'), iconEls = [...document.querySelectorAll('.row1 svg')];
+const partIc = $('.ic-part'), trayEl = $('.tray'), tcol = $('.tcol');
+let parts = [], trayEls = [];
 let W = V.W, H = V.H, dots = [], titleSpans = [], itemSpans = [], subSpans = [], keyEl = null, keyStart = 0, titleText = '', itemText = '';
 
 const spansFor = (txt, parent) => { parent.textContent = ''; return [...txt].map(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; parent.appendChild(s); return s; }); };
 function setMessage(m) {
   titleText = m.title.toUpperCase();
   titleSpans = spansFor(titleText, titleEl);
-  itemText = V.layout === 'left' ? m.item : '';
+  if (m.parts) parts = m.parts;            // typing in the text fields keeps the preset's components
+  const label = ([id, n]) => PARTS[id].name + (n > 1 ? ` ×${n}` : '');
+  itemText = V.tray ? label(parts[0]) : V.layout === 'left' ? m.item : '';
+  trayEl.textContent = ''; trayEls = [];
+  if (V.tray) {
+    partIc.innerHTML = partSvg(parts[0][0]);
+    const rest = parts.slice(1), shown = rest.length > TRAY_MAX ? rest.slice(0, TRAY_MAX - 1) : rest;   // +N takes the last slot
+    for (const [id] of shown) { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      e.setAttribute('viewBox', '0 0 24 24'); e.setAttribute('class', 'part'); e.innerHTML = partSvg(id); trayEl.appendChild(e); trayEls.push(e); }
+    if (rest.length > shown.length) { const e = document.createElement('span'); e.className = 'more'; e.textContent = `+${rest.length - shown.length}`; trayEl.appendChild(e); trayEls.push(e); }
+    trayEl.style.display = rest.length ? '' : 'none';
+    partIc.setAttribute('aria-label', parts.map(label).join(', '));
+  }
   itemSpans = spansFor(itemText, itemEl);
   subEl.textContent = ''; subSpans = [];
   const add = (txt, parent) => [...txt].forEach(c => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; s.dataset.c = c; parent.appendChild(s); subSpans.push(s); });
@@ -440,13 +503,21 @@ function layout() {
       adotsEl.appendChild(r); adots.push(r);
     }
   }
+  row1.style.removeProperty('top'); subEl.style.removeProperty('top');
+  if (V.tray) {                   // with one component it is the module toast's size; the tray row adds its height and the panel grows downward
+    const extra = trayEls.length ? trayEl.offsetHeight + 6 : 0;
+    H = V.H + extra;
+    row1.style.setProperty('top', 9 - H / 2 + 'px', 'important');               // as on the module toast: 9 from the top
+    subEl.style.setProperty('top', 40 + extra - H / 2 + 'px', 'important');     // and the hint 40 from the top, below the tray
+  }
   if (V.layout === 'left') {      // content starts at fixed insets; keep at least 16 px clear on the right
-    const right = Math.max(12 + row1.offsetWidth, 44 + subEl.offsetWidth);
+    const right = Math.max(12 + row1.offsetWidth, (V.tray ? 58 : 44) + subEl.offsetWidth);
     W = Math.max(V.W, right + 16);
   } else {
     W = Math.max(V.W, Math.max(row1.offsetWidth, subEl.offsetWidth) + 2 * G.pad);
   }
   panel.style.cssText = `left:${-V.ax * W}px;top:${-H/2}px;width:${W}px;height:${H}px`;
+  if (V.tray) anchorToast();       // keep the top edge where the module toast's is
   dots.forEach(d => d.remove());
   const cols = Math.floor((W - 2 * G.gridInset) / G.grid) + 1;
   dots = [];
@@ -557,6 +628,8 @@ function render(s) {
   // alert: once typed, the status (chip and text) blinks twice: off, on, off in 60 ms slices, then stays on
   if (V.layout === 'alert' && s.flash > 0 && s.flash < 1 && Math.floor(s.flash * 3) % 2 === 0) subEl.style.opacity = 0;
   iconEls.forEach(el => el.style.opacity = s.icon);
+  // tray: each icon (and the +N) flickers on in turn, left to right
+  trayEls.forEach((e, i, all) => e.style.opacity = on(clamp((s.tray - i * .6 / all.length) / .4), PAT_ICON));
 
   // title (and the item name under it): locked glyphs, a short run of scrambled ones ahead of the lock
   const sq = Math.floor(s.t / 35);
@@ -783,7 +856,7 @@ function updateStrip() {
 let zoom = 3.2;
 function fit() {
   const S = ctx ? SCREEN : V.stage, vw = innerWidth, vh = innerHeight;
-  const P = ctx ? V.screen : {...V.anchor, scale: 1};
+  const P = anchorPt();
   const FOCUS = {x: P.x + (.5 - V.ax) * W * P.scale, y: P.y};   // zoom in on the panel's centre
   // zoom is relative to the variant's whole screenshot (2000 × 1011 unless it says otherwise) fitted to the window,
   // so every crop reads at the same size;
@@ -808,9 +881,11 @@ function setBg() {
    chat and title bar painted out), at its real position and size, instead of on its own zoomed crop. */
 const SCREEN = {w: 2000, h: 985};
 let ctx = false;
+const anchorPt = () => { const P = ctx ? V.screen : {...V.anchor, scale: 1}; return {...P, y: P.y + (H - V.H) / 2 * P.scale}; };   // a taller panel grows downward
+function anchorToast() { const P = anchorPt(); toast.style.left = P.x + 'px'; toast.style.top = P.y + 'px'; }
 function place() {
-  const P = ctx ? V.screen : {...V.anchor, scale: 1}, S = ctx ? SCREEN : V.stage;
-  toast.style.left = P.x + 'px'; toast.style.top = P.y + 'px';
+  const P = anchorPt(), S = ctx ? SCREEN : V.stage;
+  anchorToast();
   toast.style.transform = P.scale === 1 ? '' : `scale(${P.scale})`;
   const st = $('#stage').style; st.width = S.w + 'px'; st.height = S.h + 'px';
   setBg(); fit();
@@ -828,13 +903,14 @@ function setVariant(key) {
   toast.classList.toggle('v-left', V.layout === 'left');
   toast.classList.toggle('v-alert', V.layout === 'alert');
   toast.classList.toggle('v-holo', !!V.holo);
+  toast.classList.toggle('v-tray', !!V.tray);
   $('#lTint').style.display = V.holo ? '' : 'none';
   subEl.style.backgroundColor = '';
   railL.classList.toggle('bracket', V.dock);
   // arm runs from the rail's outer edge to the crosses' centre line, inclusive
   document.documentElement.style.setProperty('--arm', (G.rail + 1 - G.cross + .5) + 'px');
   $('#sPreset').innerHTML = V.presets.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
-  $('#iItem').style.display = V.layout === 'left' ? '' : 'none';
+  $('#iItem').style.display = V.layout === 'left' && !V.tray ? '' : 'none';   // components: the item is the lead component
   timeline(); calibrate(); loadPreset(0); buildStrip(); place();
   const u = new URL(location); u.searchParams.set('v', key); history.replaceState(null, '', u);
 }
@@ -871,7 +947,7 @@ scrub.addEventListener('input', () => { mode = 'seq'; playing = false; syncPlay(
 document.addEventListener('click', e => { const c = e.target.closest('#dbg button, #dbg input[type=checkbox]'); if (c) c.blur(); });
 
 const fields = ['title', 'item', 'pre', 'key', 'post'], inputs = {title: $('#iTitle'), item: $('#iItem'), pre: $('#iPre'), key: $('#iKey'), post: $('#iPost')};
-function loadPreset(i) { const p = V.presets[i]; fields.forEach(f => inputs[f].value = p[f]); setMessage(p); fit(); }
+function loadPreset(i) { const p = V.presets[i]; fields.forEach(f => inputs[f].value = p[f] ?? ''); setMessage(p); fit(); }
 $('#sPreset').onchange = e => loadPreset(+e.target.value);
 fields.forEach(f => inputs[f].addEventListener('input', () => setMessage(Object.fromEntries(fields.map(g => [g, inputs[g].value])))));
 

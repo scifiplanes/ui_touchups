@@ -6,13 +6,14 @@ A notification toast for the in-flight HUD and how it opens and closes. It is ba
 Serve the repo root (for example `python3 -m http.server 8000`) and open http://localhost:8000/toast/, or open `index.html` directly.
 
 ## Variants
-Pick the variant in the panel, or open the page with `?v=ready`, `?v=module`, `?v=holo` or `?v=invalid`. All four share the motion and timing tables. READY, module and holo also share the frame.
+Pick the variant in the panel, or open the page with `?v=ready`, `?v=module`, `?v=holo`, `?v=components` or `?v=invalid`. All five share the motion and timing tables. READY, module, holo and components also share the frame.
 
 | Variant | |
 |---|---|
 | `ready` | The refinery **READY** toast, centred in the HUD. It unfolds outward both ways from its centre |
 | `module` | **MODULE READY TO PRINT**, a redesign of the left-docked toast in the second reference shot. It unfolds rightward from its left edge |
 | `holo` | **MODULE READY TO PRINT** with a holographic 3D model of the module, projected out past the right rail |
+| `components` | **COMPONENT(S) READY TO PRINT**, the module toast for one or several components: the first one's icon leads, the rest sit in a tray under its name |
 | `invalid` | **TARGET INVALID**, an alert centred above the reticle. It's a simplified take on the NETWORK DIAGNOSTICS / OFFLINE alert in the third reference shot |
 
 ### Full screen
@@ -34,6 +35,14 @@ The module toast, unchanged, with a turning holographic model of the module besi
 - **Model.** A point cloud, drawn in the page (SVG, no libraries), so it stays crisp at any zoom. Points run along the module's edges, a sparser scatter covers its faces, and a few faint strays drift around it. It's seen slightly from above (22°), with a touch of perspective, and turns once every 12 s. Points on the far side, and those on the faces, are dimmer than the near edges. A few points shimmer at any moment, and now and then the whole cloud dims to about half for a tenth of a second. There are no lines, scan lines or circles. The shape is a placeholder (`MODEL` in `index.html`) until the real module geometry is in.
 - **Colour.** The HUD's ivory by default. Tick **Cyan hologram** in the panel to compare a cyan tint, which would be a new colour for this HUD.
 - **Motion.** Once the panel is open (480–900 ms), the points resolve one by one in random order, each bright for a moment as it arrives. This stretches this variant's unfold to 900 ms. On the fold the cloud dissolves the same way in reverse (0–60 ms), and is gone before the panel starts to collapse at 70 ms. The model keeps turning while it holds, and stops when the prototype is paused. With reduced motion it doesn't turn or shimmer: it fades in and out with the rest of the toast.
+
+### Components ready to print
+The module toast, for components. It handles one component or a batch.
+- **Lead.** The first component's icon replaces the printer icon, at 34 px instead of 20, 12 px from the panel's left edge. The title and the lead component's name, with its count (Antenna ×2), start 58 px in. With one component the toast is the module toast's size, 65 px tall.
+- **Tray.** Any other components in the batch sit in a row of 13 px icons under the lead's name, 5 px apart. After three icons the rest become +N, so the tray never holds more than four items. The tray adds its row to the panel's height (84 px in all). The panel keeps its top edge under the Objectives card and grows downward, and the hint moves down with it.
+- **Icons.** Drawn in the style of the component icon set: a solid outline over a dithered body (a checker of small squares), with detail lines on top, in the HUD's cream. The seven in `PARTS` in `index.html` (Antenna, Booster, Cargo Container, Thruster, Hatch, Engine and Headlight) are placeholders to swap for the real icons.
+- **Motion.** As the module toast, plus one segment: the tray's icons and the +N flicker on one after another, left to right (560–820). That stretches this variant's unfold to 820 ms. They go with the rest of the content on the fold.
+- **Presets.** One component, one component ×4, four components and seven (three icons and +3). The title is a guess that mirrors the module toast, COMPONENT READY TO PRINT, plural for a batch. It can be edited in the panel.
 
 ### Target invalid
 This variant follows the NETWORK DIAGNOSTICS / OFFLINE alert, simplified. Sizes are in the third reference shot's pixels, which are 1.67× the other two shots' pixels.
@@ -76,6 +85,7 @@ All sizes are in reference-screenshot pixels. The screenshot was 2000 px wide, a
 | Hint types on | 500–760 | linear |
 | Status blinks twice (TARGET INVALID only) | 820–1000 | off, on, off, 60 ms each, then on |
 | Hologram resolves (holo only) | 480–900 | point by point, in random order |
+| Tray icons flicker on (components only) | 560–820 | stepped flicker, left to right |
 
 | Fold | ms | Easing |
 |---|---|---|

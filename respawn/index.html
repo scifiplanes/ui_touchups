@@ -18,6 +18,9 @@
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: #030303; color: var(--ivory); font-family: var(--mono); -webkit-font-smoothing: antialiased; user-select: none; }
   #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* the HTML layers, laid out at the map's logical size and scaled with it (the fixed children sit inside it) */
+  #ui { position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+  #ui .proto { pointer-events: auto; }
 
   /* map marks */
   .link { stroke: rgba(239, 230, 208, .07); stroke-width: 1; }
@@ -25,59 +28,76 @@
   .sp { cursor: pointer; transition: opacity .2s ease; }
   .sp .hit { fill: transparent; }
   .sp .mk { fill: #030303; stroke-width: 1; transition: stroke .2s ease; }
-  .sp.creche .mk { stroke: rgba(239, 230, 208, .8); }
-  .sp.wild .mk { stroke: rgba(212, 160, 90, .85); }
+  .sp .mk { stroke: var(--c); }
   .sp:hover .mk, .sp.hot .mk { stroke: #fff6e4; }
   .sp.sel .mk { stroke: var(--red); }
-  .sp text { font-family: var(--disket); font-size: 9px; letter-spacing: 1.2px; fill: var(--mute); text-transform: uppercase; opacity: 0; transition: opacity .2s ease; }
-  .sp:hover text, .sp.hot text, .sp.sel text { opacity: 1; }
-  .sp.sel text { fill: var(--ivory); }
+  .sp text { font-family: var(--disket); font-size: 9px; letter-spacing: 1.2px; fill: var(--ivory); text-transform: uppercase; opacity: 0; transition: opacity .2s ease; paint-order: stroke; stroke: #030303; stroke-width: 3px; }
+  .sp:hover text, .sp.hot text { opacity: 1; }
+  .sp.has-co text { opacity: 0 !important; }      /* a point with a callout is labelled by it */
   .lost line { stroke: var(--mute); stroke-width: 1; }
   .lost text { font-family: var(--disket); font-size: 9px; letter-spacing: 1.2px; fill: var(--mute); text-transform: uppercase; }
   .ret { fill: none; stroke: var(--red); stroke-width: 1; }
   .ghost { fill: none; stroke: rgba(239, 230, 208, .45); stroke-width: 1; transition: opacity .15s ease; }
-  .tether { stroke: rgba(239, 230, 208, .22); stroke-width: 1; }
+  .lead { fill: none; stroke: rgba(239, 230, 208, .3); stroke-width: 1; }
+  .lead.hot { stroke: rgba(239, 230, 208, .6); }
+  .lead.sel { stroke: rgba(214, 69, 58, .75); }
+  .lead-dot { fill: rgba(239, 230, 208, .5); }
+  .lead-dot.sel { fill: var(--red); }
+  .lead.draw { transition: stroke-dashoffset .26s ease-out, opacity .7s ease; }
+  .scale line { stroke: rgba(239, 230, 208, .45); stroke-width: 1; }
+  .scale text { font-family: var(--disket); font-size: 9px; letter-spacing: 1.4px; fill: var(--mute); text-transform: uppercase; }
+  .route { stroke: rgba(214, 69, 58, .6); stroke-width: 1; stroke-dasharray: 3 4; }
+  .ghost-route { stroke: rgba(239, 230, 208, .32); stroke-width: 1; stroke-dasharray: 3 4; transition: opacity .15s ease; }   /* a hovered point's route, to compare */
+  /* awakening: everything but the route and the reticle lets go, then the blackout */
+  .link, .node, .lost, .scale, .lead, .lead-dot, #cos, .chrome { transition: opacity .7s ease; }   /* the hover ghosts keep their quick .15 s */
+  body.awakening :is(.link, .node, .lost, .scale, .ghost-route, .lead, .lead-dot, .ghost, #cos, .chrome) { opacity: 0; }
+  body.awakening .sp:not(.sel) { opacity: 0 !important; transition: opacity .7s ease; }   /* where the vessel was lost → where you wake */
 
   /* chrome, as on the other screens */
   .chrome { position: fixed; top: 0; left: 0; padding: 20px 28px; pointer-events: none; }
   .menu-title { padding-bottom: 12px; font-family: var(--disket); font-size: 20px; letter-spacing: 4px; text-transform: uppercase; border-bottom: 1px solid rgba(239, 230, 208, .12); }
   .feed { margin-top: 10px; font-family: var(--disket); font-size: 9px; letter-spacing: 1.8px; text-transform: uppercase; color: var(--mute); }
   .feed b { font-weight: 400; color: var(--amber); }
+  .key { display: flex; gap: 16px; margin-top: 8px; font-family: var(--disket); font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--mute); }
+  .key i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; vertical-align: 0; border: 1px solid var(--c); }
+  .m-diamond > i, .m-diamond .t .mk { transform: rotate(45deg); }
+  .m-circle > i, .m-circle .t .mk { border-radius: 50%; }
 
-  /* the picker column */
-  .col { position: fixed; top: 84px; right: 56px; width: 340px; text-shadow: 0 0 10px rgba(0, 0, 0, .95); }
-  .in { opacity: 0; animation: calloutIn .6s ease-out var(--d, 0s) forwards; }
-  @keyframes calloutIn { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
-  .grp { margin-bottom: 22px; transition: opacity .25s ease; }
-  .gh { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 7px; border-bottom: 1px solid rgba(239, 230, 208, .3); font-family: var(--disket); font-size: 15px; letter-spacing: 1.8px; text-transform: uppercase; }
-  .gh .ic { display: inline-block; width: 8px; height: 8px; margin-right: 10px; vertical-align: 1px; border: 1px solid; }
-  .grp.creche .gh .ic { border-color: rgba(239, 230, 208, .8); transform: rotate(45deg); }
-  .grp.wild .gh .ic { border-color: rgba(212, 160, 90, .85); border-radius: 50%; }
-  .gd { margin: 8px 0 3px; font-size: 11px; line-height: 1.5; color: rgba(239, 230, 208, .74); }
-  /* what the option awakens you as: its shell and its Assembly, side by side, part of the option rather than a choice */
-  .ga { display: flex; gap: 22px; margin: 10px 0 8px; font-family: var(--disket); font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--mute); }
-  .ga .it { display: flex; align-items: center; gap: 9px; }
-  .ga b { display: block; margin-top: 4px; font-weight: 400; font-size: 11px; color: var(--ivory); }
-  .ga .tile { height: 44px; flex: none; border: 1px solid rgba(239, 230, 208, .14); background: rgba(239, 230, 208, .035); }
-  .ga .fig { width: 32px; padding: 5px 0 0; }
-  .ga .ship { width: 70px; }
-  .ga .tile path, .ga .tile circle { fill: rgba(239, 230, 208, .42); }
-  .ga .ship .ln { fill: none; stroke: rgba(3, 3, 3, .9); stroke-width: .8; }
-  .row { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 5px 0; cursor: pointer;
-         font-family: var(--disket); font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(239, 230, 208, .62); transition: color .15s ease; }
-  .row .id { color: var(--mute); margin-left: 10px; }
-  .row .ly { color: var(--mute); }
-  .row:hover, .row.hot { color: #fff6e4; }
-  .row.sel { color: var(--red); }
-  .row.sel .id, .row.sel .ly { color: rgba(214, 69, 58, .7); }
-  .row:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: 3px; }
-  .more { font-size: 10px; color: var(--mute); padding: 4px 0 0; }
-  .awaken { all: unset; position: relative; display: inline-block; margin: 6px 0 4px; padding: 3px 0; cursor: pointer;
-            font-family: var(--disket); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--red); }
-  .awaken::before { content: "[ "; } .awaken::after { content: " ]"; }
-  .awaken .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(214, 69, 58, .22); pointer-events: none; }
-  .awaken small { margin-left: 10px; font-size: 9px; letter-spacing: 1.4px; color: var(--mute); }
-  .awaken:hover { color: #ff6a5c; }
+  /* callouts: one per type, pinned to a point on the map by a leader line. The whole callout is the control;
+     the selected one carries the only action */
+  #cos { position: fixed; inset: 0; pointer-events: none; }
+  .co { all: unset; box-sizing: border-box; position: absolute; width: 196px; padding: 8px 11px 10px; pointer-events: auto; cursor: pointer;
+        border: 1px solid rgba(239, 230, 208, .3); background: rgba(4, 3, 3, .86);
+        font-family: var(--disket); text-transform: uppercase; color: rgba(239, 230, 208, .82);
+        transition: border-color .15s ease, background .15s ease, color .15s ease, opacity .25s ease; }
+  .co:hover, .co.hot { border-color: rgba(239, 230, 208, .65); background: rgba(22, 19, 15, .92); color: #fff6e4; }
+  .co.sel { border-color: var(--red); color: var(--ivory); cursor: default; }
+  .co:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: 3px; }
+  .co .t { display: flex; align-items: center; gap: 9px; font-size: 12px; letter-spacing: 1.8px; }
+  .co .t .mk { flex: none; width: 7px; height: 7px; border: 1px solid var(--c); }
+  .co.sel .t .mk { border-color: var(--red); background: var(--red); }
+  .co .s { margin: 4px 0 0 16px; font-size: 9px; letter-spacing: 1.4px; color: var(--mute); }
+  /* what the point awakens you as: its shell and its Assembly. Part of the option, not a control: flat art */
+  .co .ga { display: flex; align-items: flex-end; gap: 7px; margin: 9px 0 0 16px; font-size: 9px; letter-spacing: 1.6px; color: var(--mute); }
+  /* drawn as point clouds, like the holograms: dense along the edges and detail lines, a sparse scatter on the faces */
+  .co .ga .art { display: block; flex: none; overflow: visible; }
+  .co .ga .art .e { fill: rgba(239, 230, 208, .85); }
+  .co .ga .art .f { fill: rgba(239, 230, 208, .5); }
+  .co:not(.sel) .ga .art { opacity: .6; }          /* only the selected point's hologram is live; the other is a still, dimmer */
+  .co .ga .art .off { fill-opacity: .2; }           /* a shimmer: a few points drop out for a moment */
+  .co .ga .fig { width: 14px; height: 32px; }
+  .co .ga .ship { width: 60px; height: 34px; }
+  .co .ga .nm { margin-left: 3px; padding-bottom: 3px; }
+  .co.in { animation: coIn .45s ease-out both; }
+  .co.swap { animation: coIn .22s ease-out .18s both; }    /* after the leader has drawn to it */
+  @keyframes coIn { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+  .awaken { all: unset; box-sizing: border-box; position: relative; display: flex; justify-content: space-between; align-items: center;
+            width: calc(100% + 22px); margin: 10px -11px -10px; padding: 9px 11px; overflow: hidden; cursor: pointer; background: var(--red); color: #160806;
+            font-family: var(--disket); font-size: 12px; letter-spacing: 2.4px; text-transform: uppercase; transition: background .15s ease; }
+  .awaken .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 238, 222, .4); pointer-events: none; }
+  .awaken span, .awaken small { position: relative; }
+  .awaken small { font-size: 9px; letter-spacing: 1.6px; opacity: .7; }
+  .awaken:hover { background: #e45a4c; }
   .awaken:focus-visible { outline: 1px dashed var(--red); outline-offset: 4px; }
 
   /* prototype controls, out of the way */
@@ -85,38 +105,45 @@
   .proto button { all: unset; cursor: pointer; padding: 3px 7px; border: 1px solid #333; color: var(--mute); }
   .proto button[aria-pressed="true"] { border-color: var(--red); color: var(--ivory); }
   .proto button:hover { color: var(--ivory); }
-  .blackout { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; display: flex; align-items: center; justify-content: center;
+  .proto button:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: 2px; }
+  .blackout { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.4s ease; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center;
               font-family: var(--disket); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--mute); }
   .blackout.on { opacity: 1; pointer-events: auto; }
-  @media (prefers-reduced-motion: reduce) { .in { animation: none; opacity: 1; } }
+  .blackout small { font-size: 9px; letter-spacing: 1.6px; }
+  .blackout small i { font-style: normal; opacity: .5; }   /* prototype hint */
+  @media (prefers-reduced-motion: reduce) { .co.in, .co.swap { animation: none; } .lead.draw { transition: none; } }
 </style>
 </head>
 <body>
 <svg id="map" aria-label="Local map with reawakening points"></svg>
+<div id="ui">
+<div id="cos" aria-label="Reawakening points"></div>
 
 <header class="chrome">
   <div class="menu-title">Reawaken</div>
   <div class="feed">Vessel destroyed · memories lost<b></b></div>
+  <div class="key" id="key"></div>
 </header>
-
-<aside class="col" id="col" aria-label="Reawakening points"></aside>
 
 <div class="proto" aria-label="Prototype controls">
   Points
   <button type="button" data-n="few">2 · today</button>
   <button type="button" data-n="some">7</button>
   <button type="button" data-n="many">26</button>
-  <span>↑ ↓ choose · hold space to awaken</span>
+  <span>↑ ↓ choose · ← → type · hold space to awaken</span>
 </div>
-<div class="blackout" id="blackout">Awakening<br></div>
+<div class="blackout" id="blackout" role="status" aria-hidden="true"><span>Awakening</span><small><span class="where"></span> <i>· press R</i></small></div>
+</div>
 
 <script>
-/* ---------- Spawn types. A new type (a Refuge, say) is one more entry here ---------- */
+/* ---------- Spawn types. A new type (a Refuge, say) is one more entry here ----------
+   mark: diamond | circle | square on the map, the key and the callout. named: its points carry a name (Crèche III),
+   otherwise the callout shows the type and the system id. count: points at each prototype size. The first type is the default. */
 const TYPES = [
-  { id: "creche", title: "Crèche",     desc: "Awaken in a Crèche, among others.",                assembly: "Root",   shell: "Blank shell" },
-  { id: "wild",   title: "Wilderness", desc: "Awaken alone.", assembly: "Carver", shell: "Blank shell" },
+  { id: "creche", title: "Crèche",     assembly: "Root",   shell: "Blank shell", mark: "diamond", color: "rgba(239, 230, 208, .8)",  named: true,  count: { few: 1, some: 4, many: 14 } },
+  { id: "wild",   title: "Wilderness", assembly: "Carver", shell: "Blank shell", mark: "circle",  color: "rgba(212, 160, 90, .85)", named: false, count: { few: 1, some: 3, many: 12 } },
 ];
-const COUNTS = { few: { creche: 1, wild: 1 }, some: { creche: 4, wild: 3 }, many: { creche: 14, wild: 12 } };
+const MODES = ["few", "some", "many"];
 /* Placeholder shell figure, standing (40 × 92) */
 const SHELL = `<circle cx="20" cy="11" r="7"/><path d="M9 22h22l3 28-5 1-2-15v52h-6V60h-2v28h-6V36l-2 15-5-1z"/>`;
 /* Placeholder Assembly silhouettes, side-on, nose right (64 × 36 tile). Swap for the real renders */
@@ -124,9 +151,31 @@ const SHIPS = {
   Root:   `<path d="M10 15h8l4-4h18l6 4h8l4 3-4 3h-8l-6 4H22l-4-4h-8z"/><path class="ln" d="M22 11v14M40 11v14M18 18h28"/>`,
   Carver: `<path d="M8 17l6-6h14l6-3h10l12 8-4 3 4 3-12 1H34l-6-3H14z"/><path class="ln" d="M28 11v12M44 8l-4 10M14 17h38"/>`,
 };
-const LIST_MAX = 3;     // rows per type in the list; the rest live on the map
 const HOLD_MS = 1100;    // press and hold to awaken
+const ROUTE_FLOW = { idle: .008, hold: .09 };   // route dash drift toward the selection, px per ms: at rest, and added at a full hold
+/* The art as a point cloud: points every ~1.7 px along each outline and detail line, and a sparse seeded scatter
+   inside the solid shapes. Built once per drawing at its on-screen size, then reused */
+const CLOUDS = {};
+function cloud(key, body, vbW, vbH, wPx) {
+  if (CLOUDS[key]) return CLOUDS[key];
+  const u = vbW / wPx, r = rng(key.length * 97 + vbW), probe = el("svg", { viewBox: `0 0 ${vbW} ${vbH}`, width: wPx, style: "position:absolute;visibility:hidden" }, document.body);
+  probe.innerHTML = body;
+  let out = "";
+  const dot = (x, y, cls, rad) => { out += `<circle class="${cls}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(rad * u).toFixed(2)}"/>`; };
+  for (const g of probe.querySelectorAll("path, circle")) {
+    const len = g.getTotalLength(), n = Math.max(3, Math.round(len / (1.7 * u)));
+    for (let i = 0; i < n; i++) { const q = g.getPointAtLength(len * (i + r() * .35) / n); dot(q.x + (r() - .5) * .5 * u, q.y + (r() - .5) * .5 * u, "e", .5); }
+    if (g.getAttribute("class") === "ln") continue;
+    const b = g.getBBox(), m = Math.round(b.width * b.height / (u * u) / 6);   // about one point per 6 px² of bounding box
+    for (let i = 0; i < m; i++) { const x = b.x + r() * b.width, y = b.y + r() * b.height;
+      if (g.isPointInFill(new DOMPoint(x, y))) dot(x, y, "f", .42); }
+  }
+  probe.remove();
+  return CLOUDS[key] = out;
+}
 const LY = 140;          // light years across the map's width
+const ASPECT = .48;      // the map area's height over its width, kept at every window size so a light year is the same length both ways
+const CO = { w: 196, elbow: 34, run: 22, pad: 12 };   // callout width, leader elbow and run, clearance between callouts
 
 /* ---------- Seeded map: systems, gate links, the spot where the vessel was lost ---------- */
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -142,6 +191,20 @@ NODES.forEach((p, i) => {
   NODES.map((q, j) => [Math.hypot(p.x - q.x, p.y - q.y), j]).filter(([d, j]) => j > i && d < .11)
     .sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([, j]) => LINKS.push([i, j]));
 });
+/* The space around the map area, seen when the window is wider or taller than the map's shape. Its own seed,
+   so the map itself (and every point and distance on it) is the same at any window size. */
+const RF = rng(8), FIELD = [];
+for (let tries = 0; tries < 8000 && FIELD.length < 520; tries++) {
+  const p = { x: -.7 + RF() * 2.4, y: -.7 + RF() * 2.4 };
+  if (p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) continue;
+  if (NODES.every(q => Math.hypot(p.x - q.x, p.y - q.y) > .045) && FIELD.every(q => Math.hypot(p.x - q.x, p.y - q.y) > .045)) FIELD.push(p);
+}
+const FIELD_LINKS = [];   // each field system to its two nearest neighbours, field or map
+FIELD.forEach((p, i) => {
+  [...NODES.map(q => [q, true]), ...FIELD.map((q, j) => [q, j > i])].filter(([q, ok]) => ok && q !== p)
+    .map(([q]) => [Math.hypot(p.x - q.x, p.y - q.y), q]).filter(([d]) => d < .11)
+    .sort((a, b) => a[0] - b[0]).slice(0, 2).forEach(([, q]) => FIELD_LINKS.push([p, q]));
+});
 const LOST = NODES.reduce((b, p) => Math.hypot(p.x - .5, p.y - .48) < Math.hypot(b.x - .5, b.y - .48) ? p : b);
 const LETTERS = "ABCDEFGHJKLMNPRSTUVX";
 const sysId = r => `${LETTERS[Math.floor(r() * 20)]}${String(Math.floor(r() * 90 + 10))}|${String(Math.floor(r() * 900 + 100))}`;
@@ -152,16 +215,16 @@ function buildPoints(mode) {
   const r = rng(31), pool = NODES.filter(p => p !== LOST && Math.hypot(p.x - LOST.x, p.y - LOST.y) > .07);
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   POINTS = []; let k = 0;
-  for (const t of TYPES) for (let n = 0; n < COUNTS[mode][t.id]; n++) {
+  for (const t of TYPES) for (let n = 0; n < (t.count[mode] || 0); n++) {
     const p = pool[k++];
-    POINTS.push({ type: t, x: p.x, y: p.y, id: sysId(r), ly: Math.hypot(p.x - LOST.x, (p.y - LOST.y) * .62) * LY });
+    POINTS.push({ type: t, x: p.x, y: p.y, id: sysId(r), ly: Math.hypot(p.x - LOST.x, (p.y - LOST.y) * ASPECT) * LY });
   }
   for (const t of TYPES) {                           // nearest first; the nearest Crèche is the one in today's build
     const pts = POINTS.filter(p => p.type === t).sort((a, b) => a.ly - b.ly);
     const names = ROMAN.slice().sort(() => r() - .5).filter(n => n !== "III");
     pts.forEach((p, i) => {
-      if (t.id === "creche") { p.name = i === 0 ? "Crèche III" : `Crèche ${names[i]}`; if (i === 0) p.id = "J51|221"; }
-      else p.name = p.id;
+      if (t.id === "creche" && i === 0) { p.name = "Crèche III"; p.id = "J51|221"; }   // today's build
+      else p.name = t.named ? `${t.title} ${names[i]}` : p.id;
     });
   }
   POINTS.sort((a, b) => a.ly - b.ly);
@@ -170,34 +233,52 @@ function buildPoints(mode) {
 /* ---------- Map (SVG, in screen pixels) ---------- */
 const svg = document.getElementById("map"), NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
-let W, H, AREA;
+let W, H, AREA, S = 1;
+const UI_BASE = [1920, 1080];   // at or under this the screen is drawn 1:1; above it, map and UI scale up together
 const px = p => [AREA.x + p.x * AREA.w, AREA.y + p.y * AREA.h];
-let ret, ghost, tether, retPos = null;
+let ret, ghost, leads, route, ghostRoute, retPos = null;
 
 function drawMap() {
-  W = innerWidth; H = innerHeight;
-  AREA = { x: 60, y: 150, w: W - 60 - 500, h: H - 150 - 70 };   // left of the picker column, under the chrome
+  S = Math.max(1, Math.min(innerWidth / UI_BASE[0], innerHeight / UI_BASE[1]));
+  W = innerWidth / S; H = innerHeight / S;
+  Object.assign(document.getElementById("ui").style, { width: W + "px", height: H + "px", transform: `scale(${S})` });
+  const avail = { x: 80, y: 150, w: W - 160, h: H - 150 - 80 };   // the screen under the chrome; callouts float over it
+  const aw = Math.min(avail.w, avail.h / ASPECT), ah = aw * ASPECT;   // the map keeps its shape, centred
+  AREA = { x: avail.x + (avail.w - aw) / 2, y: avail.y + (avail.h - ah) / 2, w: aw, h: ah };
+  const inView = ([x, y]) => x >= avail.x - 1 && x <= avail.x + avail.w + 1 && y >= avail.y - 1 && y <= avail.y + avail.h + 1;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.textContent = "";
   const g = el("g", {}, svg);
   for (const [i, j] of LINKS) { const [x1, y1] = px(NODES[i]), [x2, y2] = px(NODES[j]); el("line", { class: "link", x1, y1, x2, y2 }, g); }
   for (const p of NODES) { const [x, y] = px(p); el("circle", { class: "node", cx: x, cy: y, r: 1.3 }, g); }
+  for (const [p, q] of FIELD_LINKS) { const a = px(p), b = px(q); if (inView(a) && inView(b)) el("line", { class: "link", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, g); }
+  for (const p of FIELD) { const [x, y] = px(p); if (inView([x, y])) el("circle", { class: "node", cx: x, cy: y, r: 1.3 }, g); }
   const [lx, ly] = px(LOST), lost = el("g", { class: "lost" }, svg);
   el("line", { x1: lx - 4, y1: ly - 4, x2: lx + 4, y2: ly + 4 }, lost); el("line", { x1: lx + 4, y1: ly - 4, x2: lx - 4, y2: ly + 4 }, lost);
   el("text", { x: lx + 9, y: ly + 3 }, lost).textContent = "Vessel lost";
-  tether = el("line", { class: "tether" }, svg);
+  ghostRoute = el("line", { class: "ghost-route", opacity: 0 }, svg);
+  route = el("line", { class: "route" }, svg);
+  leads = el("g", {}, svg);
   for (const p of POINTS) {
-    const [x, y] = px(p), s = el("g", { class: `sp ${p.type.id}`, transform: `translate(${x},${y})` }, svg);
+    const [x, y] = px(p), s = el("g", { class: `sp ${p.type.id}`, style: `--c:${p.type.color}`, transform: `translate(${x},${y})` }, svg);
     el("circle", { class: "hit", r: 12 }, s);
-    if (p.type.id === "creche") el("rect", { class: "mk", x: -4.5, y: -4.5, width: 9, height: 9, transform: "rotate(45)" }, s);
-    else el("circle", { class: "mk", r: 5 }, s);
-    el("text", { x: 12, y: 3 }, s).textContent = p.name;
+    const mk = p.type.mark;
+    if (mk === "circle") el("circle", { class: "mk", r: 5 }, s);
+    else el("rect", { class: "mk", x: mk === "diamond" ? -4.5 : -4, y: mk === "diamond" ? -4.5 : -4, width: mk === "diamond" ? 9 : 8, height: mk === "diamond" ? 9 : 8,
+                      transform: mk === "diamond" ? "rotate(45)" : "" }, s);
+    el("text", { x: 12, y: 3 }, s).textContent = `${p.name} · ${Math.round(p.ly)} LY`;
     s.addEventListener("pointerenter", () => setHot(p)); s.addEventListener("pointerleave", () => setHot(null));
     s.addEventListener("click", () => select(p));
     p.g = s;
   }
   ghost = el("path", { class: "ghost", d: bracket(13), opacity: 0 }, svg);
   ret = el("path", { class: "ret", d: bracket(13) }, svg);
+  const sLen = 20 * AREA.w / LY, sx = W - 80 - sLen, sy = H - 30, sc = el("g", { class: "scale" }, svg);   // 20 LY, bottom right
+  el("line", { x1: sx, y1: sy, x2: sx + sLen, y2: sy }, sc);
+  for (const x of [sx, sx + sLen]) el("line", { x1: x, y1: sy - 4, x2: x, y2: sy }, sc);
+  el("text", { x: sx + sLen + 8, y: sy + 3 }, sc).textContent = "20 LY";
   retPos = null;
+  document.getElementById("key").innerHTML = TYPES.map(t =>
+    `<span class="${t.id} m-${t.mark}" style="--c:${t.color}"><i></i>${t.title} ${POINTS.filter(p => p.type === t).length}</span>`).join("");
 }
 function bracket(h) {        // square reticle: four corners only, as on the Insertion screen
   const c = h * .55;
@@ -205,45 +286,72 @@ function bracket(h) {        // square reticle: four corners only, as on the Ins
     `M${sx*h},${sy*(h-c)}L${sx*h},${sy*h}L${sx*(h-c)},${sy*h}`).join("");
 }
 
-/* ---------- Picker column ---------- */
-const col = document.getElementById("col");
-function drawList(animate) {
-  col.textContent = "";
-  let d = .35;
-  const add = (html, cls) => { const n = document.createElement("div"); n.className = cls + (animate ? " in" : ""); n.style.setProperty("--d", (d += .08) + "s"); n.innerHTML = html; col.appendChild(n); return n; };
-  for (const t of TYPES) {
-    const pts = POINTS.filter(p => p.type === t);
-    if (!pts.length) continue;
-    let shown = pts.slice(0, LIST_MAX);
-    if (selected && selected.type === t && !shown.includes(selected)) shown = [...shown.slice(0, LIST_MAX - 1), selected];
-    const grp = add(`<div class="gh"><span><span class="ic"></span>${t.title}</span></div>
-      <div class="gd">${t.desc}</div><div class="ga">
-        <span class="it"><svg class="tile fig" viewBox="0 0 40 92" aria-hidden="true">${SHELL}</svg><span>Shell<b>${t.shell}</b></span></span>
-        <span class="it"><svg class="tile ship" viewBox="0 0 64 36" aria-hidden="true">${SHIPS[t.assembly] || ""}</svg><span>Assembly<b>${t.assembly}</b></span></span>
-      </div>`, `grp ${t.id}`);
-    for (const p of shown) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "row"; p.row = b;
-      b.innerHTML = `<span>${p.name}${p.name !== p.id ? `<span class="id">${p.id}</span>` : ""}</span><span class="ly">${p.ly.toFixed(1)} LY</span>`;
-      b.addEventListener("click", () => select(p));
-      b.addEventListener("pointerenter", () => setHot(p)); b.addEventListener("pointerleave", () => setHot(null));
-      grp.appendChild(b);
-      if (p === selected) grp.appendChild(awakenBtn());
+/* ---------- Callouts: one per type, on the selected point if it is that type, otherwise on its nearest ---------- */
+const cos = document.getElementById("cos");
+let holdBtn = null;
+function calloutPoints() {
+  const out = [];
+  if (selected) out.push(selected);                // the selection is placed first, so it gets the best spot
+  for (const t of TYPES) if (!selected || selected.type !== t) { const n = POINTS.find(p => p.type === t); if (n) out.push(n); }
+  return out;
+}
+function drawCallouts(animate, swap) {
+  cos.textContent = ""; leads.textContent = ""; holdBtn = null;
+  for (const p of POINTS) { p.co = null; p.lead = null; p.g.classList.remove("has-co"); }
+  const [lx, ly] = px(LOST);
+  const placed = [{ x: lx - 10, y: ly - 10, w: 104, h: 20 }];   // the "Vessel lost" mark is kept clear, like another callout
+  calloutPoints().forEach((p, i) => {
+    const sel = p === selected, t = p.type;
+    const c = document.createElement(sel ? "div" : "button");
+    if (!sel) { c.type = "button"; c.addEventListener("click", () => select(p)); }
+    c.className = `co ${t.id} m-${t.mark}${sel ? " sel" : ""}${animate ? " in" : swap && p === swap ? " swap" : ""}`;
+    if (animate) c.style.animationDelay = (.5 + i * .14) + "s";   // on open, after its leader has drawn
+    c.style.setProperty("--c", t.color);
+    c.innerHTML = `<div class="t"><span class="mk"></span>${t.named ? p.name : t.title}</div>
+      <div class="s">${p.id} · ${Math.round(p.ly)} LY</div>
+      <div class="ga" aria-label="${t.shell}, ${t.assembly}"><svg class="art fig" viewBox="0 0 40 92" aria-hidden="true">${cloud("shell", SHELL, 40, 92, 14)}</svg><svg class="art ship" viewBox="0 0 64 36" aria-hidden="true">${cloud(t.assembly, SHIPS[t.assembly] || "", 64, 36, 60)}</svg><span class="nm">${t.assembly}</span></div>`;
+    if (sel) c.appendChild(awakenBtn());
+    c.addEventListener("pointerenter", () => setHot(p)); c.addEventListener("pointerleave", () => setHot(null));
+    cos.appendChild(c);
+    const h = c.offsetHeight, [mx, my] = px(p);
+    // try up-right, up-left, down-right, down-left, then the same with longer leaders. Best: on screen, clear of the
+    // other callouts, the "Vessel lost" mark and the route to the selection, covering as few other markers as possible
+    let best = null;
+    for (const [dx, dy, k] of [1, 2, 3.4].flatMap(k => [[1, -1, k], [-1, -1, k], [1, 1, k], [-1, 1, k]])) {
+      const ex = mx + dx * CO.elbow * k, ey = my + dy * CO.elbow * k, ax = ex + dx * CO.run;
+      const box = { x: dx > 0 ? ax : ax - CO.w, y: ey - 13, w: CO.w, h };
+      const onScreen = box.x > 16 && box.x + box.w < W - 16 && box.y > 110 && box.y + box.h < H - 50;
+      const clear = placed.every(b => box.x > b.x + b.w + CO.pad || box.x + box.w + CO.pad < b.x || box.y > b.y + b.h + CO.pad || box.y + box.h + CO.pad < b.y);
+      const [sx, sy] = selected ? px(selected) : [lx, ly];   // and off the route from "Vessel lost" to the selection
+      const onRoute = [...Array(13).keys()].some(i => { const x = lx + (sx - lx) * i / 12, y = ly + (sy - ly) * i / 12;
+        return x > box.x - 4 && x < box.x + box.w + 4 && y > box.y - 4 && y < box.y + box.h + 4; });
+      const covered = POINTS.filter(q => q !== p && (([qx, qy]) => qx > box.x - 8 && qx < box.x + box.w + 8 && qy > box.y - 8 && qy < box.y + box.h + 8)(px(q))).length;
+      const cand = { dx, dy, ex, ey, ax, box, score: (onScreen ? 0 : 4) + (clear ? 0 : 2) + (onRoute ? 1.5 : 0) + Math.min(1, covered * .2) + (k > 1 ? .05 : 0) };
+      if (!best || cand.score < best.score) best = cand;
+      if (cand.score === 0) break;
     }
-    if (pts.length > shown.length) {
-      const m = document.createElement("div"); m.className = "more"; m.textContent = `+ ${pts.length - shown.length} more on the map`; grp.appendChild(m);
+    placed.push(best.box);
+    c.style.left = best.box.x + "px"; c.style.top = best.box.y + "px";
+    const r0 = sel ? 16 : 6;                         // the leader starts just outside the marker, or the reticle
+    const path = `M${mx + best.dx * r0},${my + best.dy * r0}L${best.ex},${best.ey}L${best.ax},${best.ey}`;
+    p.lead = el("path", { class: "lead" + (sel ? " sel" : ""), d: path }, leads);
+    if (animate || (swap && p === swap)) {           // on open, and for a newly picked point: the leader draws out from the point, then the callout fades in
+      const len = p.lead.getTotalLength();
+      p.lead.style.strokeDasharray = len; p.lead.style.strokeDashoffset = len;
+      if (animate) p.lead.style.transitionDelay = (.25 + i * .14) + "s";
+      p.lead.getBoundingClientRect(); p.lead.classList.add("draw"); p.lead.style.strokeDashoffset = 0;
     }
-  }
-  for (const p of POINTS) if (!col.contains(p.row)) p.row = null;
+    el("circle", { class: "lead-dot" + (sel ? " sel" : ""), cx: best.ax, cy: best.ey, r: 1.6 }, leads);
+    p.co = c; p.g.classList.add("has-co");
+  });
   paint();
 }
-let holdBtn = null;
 function awakenBtn() {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "awaken"; b.tabIndex = -1;
-  b.innerHTML = `<span class="fill"></span>Awaken<small>hold</small>`;
+  b.type = "button"; b.className = "awaken";   // in the Tab order; Space / Enter on it hold through the window's key handler
+  b.innerHTML = `<span class="fill"></span><span>Awaken</span><small>Hold</small>`;
   b.addEventListener("pointerdown", e => { e.preventDefault(); startHold(); });
-  b.addEventListener("pointerup", stopHold); b.addEventListener("pointerleave", stopHold);
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, stopHold);
   holdBtn = b; return b;
 }
 
@@ -251,84 +359,117 @@ function awakenBtn() {
 function setHot(p) { hot = p; paint(); }
 function select(p) {
   if (selected === p || done) return;
-  selected = p; hold = 0; holding = false;
-  drawList(false);           // a far point picked on the map joins its group's list, in place of the last row
+  selected = p; hold = 0; holding = false; hot = null;   // the hovered callout may be rebuilt, and never send its pointerleave
+  const fromCallout = document.activeElement?.closest?.(".co");
+  drawCallouts(false, p);    // the selected point takes its type's callout
+  if (fromCallout) document.querySelector(".awaken")?.focus({ preventScroll: true });   // the old callout is gone: keep keyboard focus on the screen
 }
 function paint() {
   for (const p of POINTS) {
-    p.g.classList.toggle("sel", p === selected); p.g.classList.toggle("hot", p === hot && p !== selected);
-    p.g.style.opacity = !selected || p.type === selected.type || p === hot ? 1 : .45;
-    if (p.row) { p.row.classList.toggle("sel", p === selected); p.row.classList.toggle("hot", p === hot && p !== selected); p.row.setAttribute("aria-pressed", p === selected); }
+    const isHot = p === hot && p !== selected;
+    p.g.classList.toggle("sel", p === selected); p.g.classList.toggle("hot", isHot);
+    p.g.style.opacity = !selected || p.type === selected.type || p === hot || p.co ? 1 : .5;
+    if (p.co) { p.co.classList.toggle("hot", isHot); }
+    if (p.lead) p.lead.classList.toggle("hot", isHot);
   }
-  for (const g of col.querySelectorAll(".grp")) g.style.opacity = !selected || g.classList.contains(selected.type.id) ? 1 : .55;
-  if (hot && hot !== selected) { const [x, y] = px(hot); ghost.setAttribute("transform", `translate(${x},${y})`); ghost.setAttribute("opacity", 1); }
-  else ghost.setAttribute("opacity", 0);
+  if (hot && hot !== selected) {
+    const [x, y] = px(hot); ghost.setAttribute("transform", `translate(${x},${y})`); ghost.setAttribute("opacity", 1);
+    const [lx, ly] = px(LOST), d = Math.hypot(x - lx, y - ly) || 1;     // stops short of the cross and the ghost reticle
+    ghostRoute.setAttribute("x1", lx + (x - lx) / d * 10); ghostRoute.setAttribute("y1", ly + (y - ly) / d * 10);
+    ghostRoute.setAttribute("x2", x - (x - lx) / d * 17); ghostRoute.setAttribute("y2", y - (y - ly) / d * 17);
+    ghostRoute.setAttribute("opacity", 1);
+  } else { ghost.setAttribute("opacity", 0); ghostRoute.setAttribute("opacity", 0); }
 }
 
 /* ---------- Hold to awaken ---------- */
-let hold = 0, holding = false, done = false, last = performance.now();
+let hold = 0, holding = false, done = false, last = performance.now(), routeOff = 0;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function startHold() { if (!done && selected) holding = true; }
 function stopHold() { holding = false; }
 function awaken() {
   done = true; holding = false;
+  document.body.classList.add("awakening");
   document.querySelector(".feed b").textContent = ` · awakening · ${selected.name}`;
   const bo = document.getElementById("blackout");
-  bo.innerHTML = `Awakening<br><span style="display:block;margin-top:10px;font-size:9px;letter-spacing:1.6px">${selected.name} · ${selected.type.assembly} · press R</span>`;
-  setTimeout(() => bo.classList.add("on"), 250);
+  bo.querySelector(".where").textContent = "";
+  const where = `${selected.name} · ${selected.type.assembly}`;
+  setTimeout(() => { if (done) {     // unhide, then write, so the status region is announced
+    bo.classList.add("on"); bo.setAttribute("aria-hidden", "false"); bo.querySelector(".where").textContent = where; } }, 900);
 }
 function reset() {
-  done = false; hold = 0; holding = false; document.getElementById("blackout").classList.remove("on");
+  done = false; hold = 0; holding = false; document.getElementById("blackout").classList.remove("on"); document.getElementById("blackout").setAttribute("aria-hidden", "true"); document.body.classList.remove("awakening");
   document.querySelector(".feed b").textContent = "";
 }
 
-/* ---------- Frame: reticle glides to the selection, tether to its row, hold fill ---------- */
+/* ---------- Frame: reticle glides to the selection, hold fill ---------- */
 function frame(now) {
-  const dt = Math.min(50, now - last); last = now;
+  const dt = Math.max(0, Math.min(50, now - last)); last = now;
   if (selected) {
     const [tx, ty] = px(selected);
     if (!retPos) retPos = [tx, ty];
-    const k = 1 - Math.exp(-dt / 70);
+    const k = reduceMotion.matches ? 1 : 1 - Math.exp(-dt / 70);   // under reduced motion the reticle jumps to the point
     retPos = [retPos[0] + (tx - retPos[0]) * k, retPos[1] + (ty - retPos[1]) * k];
     ret.setAttribute("transform", `translate(${retPos[0]},${retPos[1]})`);
-    const row = selected.row;
-    if (row) {                                       // one hairline from the reticle's top-right corner to its row
-      const b = row.getBoundingClientRect();
-      tether.setAttribute("x1", retPos[0] + 13); tether.setAttribute("y1", retPos[1] - 13);
-      tether.setAttribute("x2", b.left - 14); tether.setAttribute("y2", b.top + b.height / 2);
-      tether.style.opacity = 1;
-    } else tether.style.opacity = 0;
+    const [lx, ly] = px(LOST), d = Math.hypot(retPos[0] - lx, retPos[1] - ly) || 1;   // stops short of the cross and the reticle
+    route.setAttribute("x1", lx + (retPos[0] - lx) / d * 10); route.setAttribute("y1", ly + (retPos[1] - ly) / d * 10);
+    route.setAttribute("x2", retPos[0] - (retPos[0] - lx) / d * 17); route.setAttribute("y2", retPos[1] - (retPos[1] - ly) / d * 17);
   }
   hold = holding ? Math.min(1, hold + dt / HOLD_MS) : Math.max(0, hold - dt / 250);
+  // the route drifts toward the selection, faster and brighter as you hold
+  const pull = done ? 1 : hold;
+  ret.setAttribute("d", bracket(13 - 4 * pull));     // the reticle closes in on the point as you hold
+  if (!reduceMotion.matches) { routeOff -= dt * (ROUTE_FLOW.idle + ROUTE_FLOW.hold * pull); route.style.strokeDashoffset = routeOff; }
+  route.style.opacity = .7 + .3 * pull;
   if (holdBtn) holdBtn.querySelector(".fill").style.width = (hold * 100) + "%";
+  shimmer(now);
   if (hold >= 1 && !done) awaken();
   requestAnimationFrame(frame);
 }
 
+/* ---------- Shimmer: every ~120 ms, a random few of the selected hologram's points drop out ---------- */
+let shimmerAt = 0;
+function shimmer(now) {
+  if (reduceMotion.matches || now - shimmerAt < 120) return;
+  shimmerAt = now;
+  const pts = selected?.co?.querySelectorAll(".art circle");
+  if (pts) for (const c of pts) c.classList.toggle("off", Math.random() < .09);
+}
+
 /* ---------- Controls ---------- */
 function setCount(mode, animate) {
-  buildPoints(mode); selected = POINTS.find(p => p.type.id === "creche"); hot = null; holdBtn = null;
-  drawMap(); drawList(animate);
+  buildPoints(mode); selected = POINTS.find(p => p.type === TYPES[0]) || POINTS[0]; hot = null;
+  drawMap(); drawCallouts(animate);
   document.querySelectorAll(".proto button").forEach(b => b.setAttribute("aria-pressed", b.dataset.n === mode));
   const u = new URL(location); u.searchParams.set("n", mode); history.replaceState(null, "", u);
 }
 document.querySelectorAll(".proto button").forEach(b => b.addEventListener("click", () => { b.blur(); setCount(b.dataset.n, true); reset(); }));
 addEventListener("keydown", e => {
   if (e.repeat && e.code !== "Space") return;
-  if (e.code === "Enter" && e.target.closest?.(".row")) return;   // Enter on a tabbed-to row picks that row (native click)
+  if ((e.code === "Enter" || e.code === "Space") && e.target.closest?.("button:not(.awaken)")) return;   // on a callout or a prototype button they press it (native click), not awaken the selection
   if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!e.repeat) startHold(); }
   if (e.key === "r" || e.key === "R") reset();
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {          // through every point, nearest first
     e.preventDefault();
-    const rows = POINTS.filter(p => p.row).sort((a, b) => a.row.getBoundingClientRect().top - b.row.getBoundingClientRect().top);
-    const i = rows.indexOf(selected), n = rows[(i + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length];
+    const i = POINTS.indexOf(selected), n = POINTS[(i + (e.key === "ArrowDown" ? 1 : -1) + POINTS.length) % POINTS.length];
     if (n) select(n);
+  }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {       // to the next type's nearest point
+    e.preventDefault();
+    const types = TYPES.filter(t => POINTS.some(p => p.type === t)), i = types.indexOf(selected.type);
+    const t = types[(i + (e.key === "ArrowRight" ? 1 : -1) + types.length) % types.length];
+    select(POINTS.find(p => p.type === t));
   }
 });
 addEventListener("keyup", e => { if (e.code === "Space" || e.code === "Enter") stopHold(); });
-addEventListener("resize", () => { drawMap(); drawList(false); });
+addEventListener("blur", stopHold);                // switching away mid-hold never sends the keyup or pointerup
+addEventListener("resize", () => {
+  const hadFocus = document.activeElement?.closest?.(".co");   // the rebuild drops it: keep keyboard focus on Awaken
+  hot = null; drawMap(); drawCallouts(false);
+  if (hadFocus) document.querySelector(".awaken")?.focus({ preventScroll: true });
+});
 
 const start = new URLSearchParams(location.search).get("n");
-setCount(Object.hasOwn(COUNTS, start || "") ? start : "some", true);
+setCount(MODES.includes(start) ? start : "some", true);
 requestAnimationFrame(frame);
 </script>
 </body>
