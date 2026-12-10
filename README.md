@@ -4,8 +4,8 @@ Small interactive prototypes for EVE Frontier HUD and UI details. Each one lives
 
 | Prototype | |
 |---|---|
-| [`toast/`](toast/) | HUD notification toasts and their fold / unfold animation: the centred refinery READY toast, the left-docked MODULE READY TO PRINT toast (`toast/?v=module`), the same toast with a holographic 3D model of the module (`toast/?v=holo`), the same toast for one or several components (`toast/?v=components`) and the TARGET INVALID alert (`toast/?v=invalid`) |
-| [`holo-card/`](holo-card/) | A card version of MODULE READY TO PRINT: the card boots with the orange defragmentation animation, then its lattice reassembles into a turning point-cloud hologram of the module |
+| [`toast/`](toast/) | HUD notification toasts and their fold / unfold animation: the centred refinery READY toast, the left-docked MODULE READY TO PRINT toast (`toast/?v=module`), the same toast with a holographic 3D model of the module (`toast/?v=holo`) and the TARGET INVALID alert (`toast/?v=invalid`) |
+| [`holo-card/`](holo-card/) | A card version of MODULE READY TO PRINT, and of COMPONENTS READY TO PRINT (`holo-card/?v=components`, or `?v=one`, `stack`, `two`, `seven`): the card boots with the orange defragmentation animation, then its lattice reassembles into a turning point-cloud hologram of the module, or a grid of component icons |
 | [`respawn/`](respawn/) | The Reawaken (respawn) screen: pick a Crèche or Wilderness spawn point straight on the map. `?n=few`, `some` or `many` sets how many points exist (2, 7 or 26), to show how it scales |
 
 ## Run locally

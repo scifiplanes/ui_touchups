@@ -91,6 +91,20 @@
   .co.in { animation: coIn .45s ease-out both; }
   .co.swap { animation: coIn .22s ease-out .18s both; }    /* after the leader has drawn to it */
   @keyframes coIn { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+  /* details: the selected callout opens wider, with a larger hologram and what the Assembly carries. The toggle is a
+     quiet text row above AWAKEN, so AWAKEN stays the one solid button */
+  .co.open { width: 272px; }
+  .co.open .ga .fig { width: 22px; height: 50px; }
+  .co.open .ga .ship { width: 132px; height: 74px; }
+  .more { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; width: calc(100% + 22px); margin: 10px -11px 0; padding: 7px 11px;
+          cursor: pointer; border-top: 1px solid rgba(239, 230, 208, .14); font-size: 9px; letter-spacing: 1.6px; color: var(--mute); transition: color .15s ease; }
+  .more:hover { color: #fff6e4; }
+  .more:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: -3px; }
+  .more kbd { font: inherit; margin-right: 8px; padding: 0 4px; border: 1px solid rgba(239, 230, 208, .25); }
+  .dt { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 12px 0 0 16px; font-size: 9px; letter-spacing: 1.4px; animation: coIn .3s ease-out both; }
+  .dt h4 { margin: 0 0 4px; font-weight: 400; font-size: 9px; color: var(--mute); }
+  .dt ul { margin: 0; padding: 0; list-style: none; color: rgba(239, 230, 208, .82); line-height: 1.8; }
+  .dt li span { color: var(--mute); }
   .awaken { all: unset; box-sizing: border-box; position: relative; display: flex; justify-content: space-between; align-items: center;
             width: calc(100% + 22px); margin: 10px -11px -10px; padding: 9px 11px; overflow: hidden; cursor: pointer; background: var(--red); color: #160806;
             font-family: var(--disket); font-size: 12px; letter-spacing: 2.4px; text-transform: uppercase; transition: background .15s ease; }
@@ -111,7 +125,7 @@
   .blackout.on { opacity: 1; pointer-events: auto; }
   .blackout small { font-size: 9px; letter-spacing: 1.6px; }
   .blackout small i { font-style: normal; opacity: .5; }   /* prototype hint */
-  @media (prefers-reduced-motion: reduce) { .co.in, .co.swap { animation: none; } .lead.draw { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .co.in, .co.swap, .dt { animation: none; } .lead.draw { transition: none; } }
 </style>
 </head>
 <body>
@@ -130,7 +144,7 @@
   <button type="button" data-n="few">2 · today</button>
   <button type="button" data-n="some">7</button>
   <button type="button" data-n="many">26</button>
-  <span>↑ ↓ choose · ← → type · hold space to awaken</span>
+  <span>↑ ↓ choose · ← → type · I details · hold space to awaken</span>
 </div>
 <div class="blackout" id="blackout" role="status" aria-hidden="true"><span>Awakening</span><small><span class="where"></span> <i>· press R</i></small></div>
 </div>
@@ -138,10 +152,13 @@
 <script>
 /* ---------- Spawn types. A new type (a Refuge, say) is one more entry here ----------
    mark: diamond | circle | square on the map, the key and the callout. named: its points carry a name (Crèche III),
-   otherwise the callout shows the type and the system id. count: points at each prototype size. The first type is the default. */
+   otherwise the callout shows the type and the system id. count: points at each prototype size. The first type is the default.
+   modules / cargo: what the Assembly wakes with, shown in the details. Placeholders until the real loadouts are in. */
 const TYPES = [
-  { id: "creche", title: "Crèche",     assembly: "Root",   shell: "Blank shell", mark: "diamond", color: "rgba(239, 230, 208, .8)",  named: true,  count: { few: 1, some: 4, many: 14 } },
-  { id: "wild",   title: "Wilderness", assembly: "Carver", shell: "Blank shell", mark: "circle",  color: "rgba(212, 160, 90, .85)", named: false, count: { few: 1, some: 3, many: 12 } },
+  { id: "creche", title: "Crèche",     assembly: "Root",   shell: "Blank shell", mark: "diamond", color: "rgba(239, 230, 208, .8)",  named: true,  count: { few: 1, some: 4, many: 14 },
+    modules: ["Mining laser", "Cargo hold", "Shield booster"], cargo: [["Fuel", 400], ["Rations", 6]] },
+  { id: "wild",   title: "Wilderness", assembly: "Carver", shell: "Blank shell", mark: "circle",  color: "rgba(212, 160, 90, .85)", named: false, count: { few: 1, some: 3, many: 12 },
+    modules: ["Salvager", "Afterburner"], cargo: [["Fuel", 120]] },
 ];
 const MODES = ["few", "some", "many"];
 /* Placeholder shell figure, standing (40 × 92) */
@@ -175,7 +192,7 @@ function cloud(key, body, vbW, vbH, wPx) {
 }
 const LY = 140;          // light years across the map's width
 const ASPECT = .48;      // the map area's height over its width, kept at every window size so a light year is the same length both ways
-const CO = { w: 196, elbow: 34, run: 22, pad: 12 };   // callout width, leader elbow and run, clearance between callouts
+const CO = { elbow: 34, run: 22, pad: 12 };   // leader elbow and run, clearance between callouts
 
 /* ---------- Seeded map: systems, gate links, the spot where the vessel was lost ---------- */
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -301,25 +318,28 @@ function drawCallouts(animate, swap) {
   const [lx, ly] = px(LOST);
   const placed = [{ x: lx - 10, y: ly - 10, w: 104, h: 20 }];   // the "Vessel lost" mark is kept clear, like another callout
   calloutPoints().forEach((p, i) => {
-    const sel = p === selected, t = p.type;
+    const sel = p === selected, t = p.type, open = sel && details;
     const c = document.createElement(sel ? "div" : "button");
     if (!sel) { c.type = "button"; c.addEventListener("click", () => select(p)); }
-    c.className = `co ${t.id} m-${t.mark}${sel ? " sel" : ""}${animate ? " in" : swap && p === swap ? " swap" : ""}`;
+    c.className = `co ${t.id} m-${t.mark}${sel ? " sel" : ""}${open ? " open" : ""}${animate ? " in" : swap && p === swap ? " swap" : ""}`;
     if (animate) c.style.animationDelay = (.5 + i * .14) + "s";   // on open, after its leader has drawn
     c.style.setProperty("--c", t.color);
+    const [fw, sw] = open ? [22, 132] : [14, 60];     // the art's width on screen: larger in the details
     c.innerHTML = `<div class="t"><span class="mk"></span>${t.named ? p.name : t.title}</div>
       <div class="s">${p.id} · ${Math.round(p.ly)} LY</div>
-      <div class="ga" aria-label="${t.shell}, ${t.assembly}"><svg class="art fig" viewBox="0 0 40 92" aria-hidden="true">${cloud("shell", SHELL, 40, 92, 14)}</svg><svg class="art ship" viewBox="0 0 64 36" aria-hidden="true">${cloud(t.assembly, SHIPS[t.assembly] || "", 64, 36, 60)}</svg><span class="nm">${t.assembly}</span></div>`;
-    if (sel) c.appendChild(awakenBtn());
+      <div class="ga" aria-label="${t.shell}, ${t.assembly}"><svg class="art fig" viewBox="0 0 40 92" aria-hidden="true">${cloud("shell" + fw, SHELL, 40, 92, fw)}</svg><svg class="art ship" viewBox="0 0 64 36" aria-hidden="true">${cloud(t.assembly + sw, SHIPS[t.assembly] || "", 64, 36, sw)}</svg><span class="nm">${t.assembly}</span></div>`
+      + (open ? `<div class="dt" id="dt"><div><h4>Modules</h4><ul>${(t.modules || []).map(m => `<li>${m}</li>`).join("")}</ul></div>
+        <div><h4>Cargo</h4><ul>${(t.cargo || []).map(([n, q]) => `<li>${n} <span>×${q}</span></li>`).join("")}</ul></div></div>` : "");
+    if (sel) { c.appendChild(moreBtn(open)); c.appendChild(awakenBtn()); }
     c.addEventListener("pointerenter", () => setHot(p)); c.addEventListener("pointerleave", () => setHot(null));
     cos.appendChild(c);
-    const h = c.offsetHeight, [mx, my] = px(p);
+    const h = c.offsetHeight, w = c.offsetWidth, [mx, my] = px(p);
     // try up-right, up-left, down-right, down-left, then the same with longer leaders. Best: on screen, clear of the
     // other callouts, the "Vessel lost" mark and the route to the selection, covering as few other markers as possible
     let best = null;
     for (const [dx, dy, k] of [1, 2, 3.4].flatMap(k => [[1, -1, k], [-1, -1, k], [1, 1, k], [-1, 1, k]])) {
       const ex = mx + dx * CO.elbow * k, ey = my + dy * CO.elbow * k, ax = ex + dx * CO.run;
-      const box = { x: dx > 0 ? ax : ax - CO.w, y: ey - 13, w: CO.w, h };
+      const box = { x: dx > 0 ? ax : ax - w, y: ey - 13, w, h };
       const onScreen = box.x > 16 && box.x + box.w < W - 16 && box.y > 110 && box.y + box.h < H - 50;
       const clear = placed.every(b => box.x > b.x + b.w + CO.pad || box.x + box.w + CO.pad < b.x || box.y > b.y + b.h + CO.pad || box.y + box.h + CO.pad < b.y);
       const [sx, sy] = selected ? px(selected) : [lx, ly];   // and off the route from "Vessel lost" to the selection
@@ -345,6 +365,26 @@ function drawCallouts(animate, swap) {
     p.co = c; p.g.classList.add("has-co");
   });
   paint();
+}
+// details: opens the selected callout, and stays open as you move between points, to compare them
+let details = false;
+function moreBtn(open) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "more"; b.setAttribute("aria-expanded", open);
+  if (open) b.setAttribute("aria-controls", "dt");
+  b.innerHTML = `<span>${open ? "Less" : "Details"}</span><span aria-hidden="true"><kbd>I</kbd>${open ? "−" : "+"}</span>`;
+  b.addEventListener("click", toggleDetails);
+  return b;
+}
+function toggleDetails() {
+  if (done || holding) return;                     // mid-hold the rebuild would drop Awaken and its pointerup
+  const f = focusedControl();
+  details = !details; hot = null; drawCallouts(false);
+  refocus(f);
+}
+// a callout rebuild drops focus: put it back on the same control (Details or Awaken) in the new callout
+function focusedControl() { const a = document.activeElement; return a?.closest?.(".co") ? (a.classList.contains("more") ? ".more" : ".awaken") : null; }
+function refocus(f) { if (f) document.querySelector(f)?.focus({ preventScroll: true });
 }
 function awakenBtn() {
   const b = document.createElement("button");
@@ -448,6 +488,7 @@ addEventListener("keydown", e => {
   if ((e.code === "Enter" || e.code === "Space") && e.target.closest?.("button:not(.awaken)")) return;   // on a callout or a prototype button they press it (native click), not awaken the selection
   if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!e.repeat) startHold(); }
   if (e.key === "r" || e.key === "R") reset();
+  if (e.key === "i" || e.key === "I") toggleDetails();
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {          // through every point, nearest first
     e.preventDefault();
     const i = POINTS.indexOf(selected), n = POINTS[(i + (e.key === "ArrowDown" ? 1 : -1) + POINTS.length) % POINTS.length];
@@ -463,9 +504,9 @@ addEventListener("keydown", e => {
 addEventListener("keyup", e => { if (e.code === "Space" || e.code === "Enter") stopHold(); });
 addEventListener("blur", stopHold);                // switching away mid-hold never sends the keyup or pointerup
 addEventListener("resize", () => {
-  const hadFocus = document.activeElement?.closest?.(".co");   // the rebuild drops it: keep keyboard focus on Awaken
+  const f = focusedControl();
   hot = null; drawMap(); drawCallouts(false);
-  if (hadFocus) document.querySelector(".awaken")?.focus({ preventScroll: true });
+  refocus(f);
 });
 
 const start = new URLSearchParams(location.search).get("n");

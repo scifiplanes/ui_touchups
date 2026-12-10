@@ -1,9 +1,9 @@
 # Holo card
 
-A card version of the MODULE READY TO PRINT notification, based on the storyboard's booting card and the *Defragmentation* boot animation. The card boots, then ends on a turning point-cloud hologram of the module. The storyboard's manufacturer logo beat has been cut: the halo goes straight into the hologram.
+A card version of the MODULE READY TO PRINT notification, and of COMPONENTS READY TO PRINT, based on the storyboard's booting card and the *Defragmentation* boot animation. The card boots, then ends on a turning point-cloud hologram of the module. The storyboard's manufacturer logo beat has been cut: the halo goes straight into the hologram.
 
 ## Run
-Serve the repo root and open http://localhost:8000/holo-card/ (see the repo README).
+Serve the repo root and open http://localhost:8000/holo-card/ (see the repo README). Add `?v=components` for a batch of components (see below).
 
 ## Sequence (unfold, 3300 ms)
 | ms | |
@@ -22,6 +22,15 @@ It then holds for 2.6 s with the hologram turning, once every 12 s. From 3080 th
 
 **Fold, 530 ms.** The point cloud dissolves in reverse order of arrival (0–180) and the text flickers off (0–120). The grid, dots and tab go (80–180), the card closes to a line (160–330), the line shrinks to a + (300–470), and the + blinks off.
 
+## Components
+The same card, boot and timing, for components. Where the module's hologram would be, each component's icon resolves out of the halo as points, the outline solid and the body on a checker dither, and turns gently about its own upright.
+
+- **Grid.** One kind fills the space (104 px). Two sit side by side (76 px), three in a row (58 px), four in a 2 × 2 grid (62 px). Past four kinds, the last cell becomes +N.
+- **Counts.** With several kinds, each icon with more than one unit gets ×n at its lower right; a single kind carries its count in the label instead. Counts and +N flicker on with the caption.
+- **Text.** One kind: its name and count as the label (THRUSTER ×4) under COMPONENT READY TO PRINT. Several: the total as the label (8 PARTS) under COMPONENTS READY TO PRINT. Both are guesses.
+- **Icons.** Placeholders on a 24 grid (`PARTS` in `index.html`), the toast's set. Swap in the real ones there.
+- **Content.** Pick it in the bar, or with `?v=one`, `stack`, `two`, `four` or `seven` (`?v=components` is four, `?v=module` the module card).
+
 ## Look
 - **Card.** 300 × 300 at the 2000 px reference scale, docked on the left under the Objectives panel and lined up with its card (x 33, y 236), near black at 86 %. Cream frame (238, 220, 176) with full top and bottom edges and short side drops, as in the storyboard, plus a faint dark halo so it holds on bright sky. A faint 3 × 3 grid over a subtle dot grid (1 px cream dots at 13 %, on the toasts' 20.9 px pitch, filling in from the centre out with the grid), and a solid cream tab on the top-right corner that carries the key. The tab sits flush with the outer edge of the frame line and runs into the top line.
 - **Boot icon.** EVE orange. Diamonds, dots and blocks are all diamonds, and the solid ones carry two darker stacked copies, as in the video.
@@ -39,6 +48,6 @@ It then holds for 2.6 s with the hologram turning, once every 12 s. From 3080 th
 | `?bg=screen` | play it over the game screen (`../toast/screen.webp`) instead of the dark background |
 | `?full` | start with the whole screen instead of the close-up |
 
-The bar at the bottom also has a scrubber, speeds, loop and the background.
+The bar at the bottom also has the content (module or components), a scrubber, speeds, loop and the background.
 
 Everything is a function of the take time, so scrubbing shows any frame. The hologram's turn and shimmer run on their own clock, which stops when paused.

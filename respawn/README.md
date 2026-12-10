@@ -6,7 +6,8 @@ A redesign of the respawn screen (SELECT REAWAKENING LOCATION). It is set up to 
 - **Modes.** Public Spawn and Solo Spawn become two types of spawn point: **Crèche** and **Wilderness**. The name carries the meaning, so there is no description line.
 - **On the map, not in a panel.** There is no side list. Choices are callouts pinned to points on the map by leader lines, using the Insertion screen's diegetic callout pattern, so the choice reads as part of the space you are waking into.
 - **Shell and Assembly.** Each callout shows what that point awakens you as: a shell and an Assembly, as small point clouds (points along the outlines and detail lines, a sparse scatter on the faces, as on the holograms) with the Assembly's name. Only the selected point's hologram is live, shimmering as a few points drop out and return; the other callouts' are dimmer stills. They are part of the option, not a separate choice. Crèche gives a Blank shell and **Root**, Wilderness a Blank shell and **Carver**. The silhouettes the clouds are sampled from are placeholders (`SHELL` and `SHIPS` in `index.html`) until the real renders are in; each type names its own shell in `TYPES`, so the shells can differ per type later.
-- **Removed.** The module and cargo lists, the Crèche III / Wrecked Vessel tabs and the Public / Solo tabs.
+- **Details, on demand.** The selected callout has a quiet DETAILS row above AWAKEN (or press I). It opens the callout wider, with a larger hologram of the shell and Assembly and what the Assembly wakes with: its modules and its cargo, in two columns. LESS closes it. It stays open as you move between points, so you can compare them, and the callout is placed again at its new size. The loadouts are placeholders (`modules` and `cargo` in `TYPES`).
+- **Removed.** The always-on module and cargo lists (they now live behind Details), the Crèche III / Wrecked Vessel tabs and the Public / Solo tabs.
 - **Language.** Everything is in-universe, as the player is inside the simulation here. The Insertion screen's patterns are reused (callouts, a square reticle, red for the selection), but not its Assembly Foundation wording.
 
 ## How it scales
@@ -25,8 +26,9 @@ A spawn point is a place on the map with a type. The type sets the shell and the
 | Click a callout or marker | select it |
 | ↑ / ↓ | move through every point, nearest first |
 | ← / → | jump to the next type's nearest point |
+| I, or DETAILS | open or close the selected point's details |
 | Hold Space, Enter or AWAKEN | awaken (1.1 s; letting go early drains the fill) |
-| Tab, then Enter or Space | Tab goes to AWAKEN, then the other callout; Enter or Space picks the callout and moves focus to its AWAKEN |
+| Tab, then Enter or Space | Tab goes to DETAILS and AWAKEN, then the other callout; Enter or Space picks the callout and moves focus to its AWAKEN |
 | R | reset after awakening |
 | `?n=few` / `some` / `many` | 2 points (today), 7, or 26. The buttons at the bottom left do the same |
 

@@ -57,6 +57,7 @@
   <span id="read"></span>
   <label><input type="checkbox" id="cLoop" checked> Loop</label>
   <label><input type="checkbox" id="cClose" checked> Close-up</label>
+  <select id="sKind" aria-label="Content"></select>
   <select id="sBg" aria-label="Background"><option value="dark">Dark</option><option value="screen">Game screen</option></select>
 </div>
 
@@ -171,6 +172,60 @@ const MODEL = (() => {
   return Pt;
 })();
 
+/* ───────────────────────── components: the batch as a grid of point-drawn icons ─────────────────────────
+   Same card and boot as the module; where the module's hologram would be, each component's icon resolves out of the
+   halo as points (outline solid, body on a checker dither), each with its count. Past GRID_MAX kinds, the last cell
+   becomes +N. Icons are placeholders on a 24 grid (b: body, d: detail), the toast's set; swap in the real ones here. */
+const PARTS = {
+  antenna:   {name: 'Antenna',         b: 'M7 3h10v15H7z', d: 'M10 6h4v9h-4zM9 18v3M15 18v3M7 21h3M14 21h3'},
+  booster:   {name: 'Booster',         b: 'M6 10l3-6h6l3 6v10H6z', d: 'M15 11a3 3 0 1 1-6 0a3 3 0 1 1 6 0M6 17h12'},
+  cargo:     {name: 'Cargo Container', b: 'M4 3h16v18H4z', d: 'M6.5 5.5h11v8h-11zM6.5 17h11M9 9.5l2-1.5 2 2 2-1.5'},
+  thruster:  {name: 'Thruster',        b: 'M5 6h14l2.5 3.5v5L19 18H5l-2.5-3.5v-5z', d: 'M7 9h10M7 15h10'},
+  hatch:     {name: 'Hatch',           b: 'M8 2h8v20H8z', d: 'M10 5h4v13h-4zM12 8v7'},
+  engine:    {name: 'Engine',          b: 'M9 3h6v4h2v12h-2v2H9v-2H7V7h2z', d: 'M9 10h6M9 14h6'},
+  headlight: {name: 'Headlight',       b: 'M2 8h20v8H2z', d: 'M8.5 8v8M15.5 8v8M4 12h3M10.5 12h3M17 12h3'},
+};
+const KINDS = {
+  module: {label: 'Module (Leap)',      cap: 'MODULE READY TO PRINT', name: 'LEAP'},
+  one:    {label: 'One component',      cap: 'COMPONENT READY TO PRINT', parts: [['antenna', 1]]},
+  stack:  {label: 'One component ×4',   cap: 'COMPONENT READY TO PRINT', parts: [['thruster', 4]]},
+  two:    {label: 'Two components',     cap: 'COMPONENTS READY TO PRINT', parts: [['booster', 1], ['headlight', 3]]},
+  four:   {label: 'Four components',    cap: 'COMPONENTS READY TO PRINT', parts: [['antenna', 2], ['booster', 1], ['cargo', 1], ['thruster', 4]]},
+  seven:  {label: 'Seven components',   cap: 'COMPONENTS READY TO PRINT', parts: [['cargo', 1], ['antenna', 2], ['booster', 1], ['thruster', 4], ['hatch', 1], ['engine', 1], ['headlight', 3]]},
+};
+const GRID_MAX = 4;     // cells; past this many kinds the last cell shows +N
+const PT_STEP = 2.2;    // point pitch, card px
+const SWAY = .34;       // each icon turns about its own upright, ± this many radians, once per HOLO.turn
+// name: one kind → its name (× count); several → the total number of parts
+const partsName = ps => ps.length === 1 ? PARTS[ps[0][0]].name.toUpperCase() + (ps[0][1] > 1 ? ` ×${ps[0][1]}` : '') : ps.reduce((a, p) => a + p[1], 0) + ' PARTS';
+function cells(parts) {
+  const more = parts.length > GRID_MAX ? parts.length - (GRID_MAX - 1) : 0;
+  const shown = more ? parts.slice(0, GRID_MAX - 1) : parts, n = shown.length + (more ? 1 : 0);
+  const L = n === 1 ? {s: 104, at: [[0, 0]]}
+          : n === 2 ? {s: 76, at: [[-52, 0], [52, 0]]}
+          : n === 3 ? {s: 58, at: [[-80, 0], [0, 0], [80, 0]]}
+          :           {s: 62, at: [[-48, -42], [48, -42], [-48, 42], [48, 42]]};
+  return L.at.map(([dx, dy], k) => ({x: IC.x + dx, y: IC.y + dy, s: L.s, id: shown[k]?.[0], n: shown[k]?.[1] ?? 0, more: k === shown.length ? more : 0}));
+}
+// rasterise an icon to a mask (body in red, outline in green), then sample it on the point pitch
+const mask = document.createElement('canvas'); mask.width = mask.height = 96;
+const mk = mask.getContext('2d', {willReadFrequently: true});
+function iconPoints(c, k) {
+  const R = 4, ic = PARTS[c.id], st = PT_STEP * 24 / c.s;
+  mk.setTransform(1, 0, 0, 1, 0, 0); mk.clearRect(0, 0, 96, 96); mk.setTransform(R, 0, 0, R, 0, 0);
+  mk.fillStyle = '#f00'; mk.fill(new Path2D(ic.b));
+  mk.strokeStyle = '#0f0'; mk.lineWidth = Math.max(.9, st * 1.05); mk.lineJoin = 'round'; mk.lineCap = 'round';
+  mk.stroke(new Path2D(ic.b)); mk.stroke(new Path2D(ic.d));
+  const img = mk.getImageData(0, 0, 96, 96).data, pts = [];
+  for (let j = 0, v = st / 2; v < 24; v += st, j++) for (let i = 0, u = st / 2; u < 24; u += st, i++) {
+    const o = (Math.floor(v * R) * 96 + Math.floor(u * R)) * 4;
+    const kind = img[o + 1] > 110 ? 0 : img[o] > 110 && (i + j) % 2 === 0 ? 1 : -1;
+    if (kind >= 0) pts.push({x: (u - 12) * c.s / 24, y: (v - 12) * c.s / 24, c, k, kind, thr: rnd(), src: HALO[Math.floor(rnd() * HALO.length)]});
+  }
+  return pts;
+}
+let kind = 'module', CELLS = [], CLOUD = [];
+
 /* ───────────────────────── state from time ───────────────────────── */
 // Each frame is a pure function of the take time (unfold, hold, fold); only the hologram's turn and shimmer run on
 // their own clock (spin), which stops when paused.
@@ -268,7 +323,8 @@ function render(ts) {
   if (oy > .02) {
     cx2.save(); cx2.beginPath(); cx2.rect(mx - hl, my - hh, 2 * hl, 2 * hh); cx2.clip();
     drawBoot(u, f, fo);
-    drawHolo(u, f);
+    if (kind === 'module') drawHolo(u, f);
+    else drawParts(u, f, oy >= 1 ? (f < 0 ? 1 : off(P(f, FLD.text), PAT_OFF)) : 0);
     // progress bar: an outline that fills in uneven steps, gone once full, before the caption takes its slot
     const barIn = on(P(u, [UNF.boot[0], UNF.boot[0] + 120]), PAT_ON), barOut = 1 - clamp((u - UNF.bar[1]) / 120);
     const barA = barIn * barOut * fo('text');
@@ -352,6 +408,40 @@ function drawHolo(u, f) {
     const sz = arriving ? mix(1.4, 1.05, lp) : back ? .85 : 1.05;
     cx2.fillStyle = rgba(col, arriving ? Math.max(a, .9 * (1 - lp) + .3) : a);
     cx2.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+  }
+}
+
+// components: the same arrival, shimmer and fold as the module's points; counts (and +N) flicker on with the caption
+function drawParts(u, f, vis) {
+  const pM = P(u, UNF.morph);
+  if (pM <= 0) return;
+  const gone = f < 0 ? 1 : 1 - P(f, FLD.holo);
+  const q = Math.floor(spin / 140), dim = hash(7, Math.floor(spin / 110)) > .965 ? .45 : 1, ph = spin / HOLO.turn * 2 * Math.PI;
+  for (let i = 0; i < CLOUD.length; i++) {
+    const pt = CLOUD[i];
+    if (gone <= pt.thr * .95) continue;
+    const lp = E.inOutCubic(clamp((pM - pt.thr * .45) / .55));
+    if (lp <= 0) continue;
+    const th = SWAY * Math.sin(ph + pt.k * 1.3), depth = pt.x * Math.sin(th) / pt.c.s, fz = 1 / (1 - depth * .5);
+    const tx = pt.c.x + pt.x * Math.cos(th) * fz, ty = pt.c.y + pt.y * fz;
+    const px = mix(IC.x + pt.src.x, tx, lp), py = mix(IC.y + pt.src.y, ty, lp);
+    let a = hash(i, q) > .9 ? .38 : pt.kind ? .34 : .88;
+    a = mix(.5, a, lp) * dim;
+    const arriving = lp > 0 && lp < 1;
+    const col = [mix(ORANGE[0], CREAM[0], lp), mix(ORANGE[1], CREAM[1], lp), mix(ORANGE[2], CREAM[2], lp)];
+    const sz = arriving ? mix(1.4, 1.05, lp) : pt.kind ? .85 : 1.05;
+    cx2.fillStyle = rgba(col, arriving ? Math.max(a, .9 * (1 - lp) + .3) : a);
+    cx2.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+  }
+  const ca = on(P(u, UNF.cap), PAT_ON) * vis;
+  if (ca <= 0 || CELLS.length < 2) return;
+  cx2.textBaseline = 'alphabetic';
+  for (const c of CELLS) {
+    if (c.more) {
+      cx2.font = '18px "Disket Mono"'; cx2.textAlign = 'center'; cx2.fillStyle = rgba(CREAM, .8 * ca); cx2.fillText(`+${c.more}`, c.x, c.y + 6);
+    } else if (c.n > 1) {
+      cx2.font = '10px "Disket Mono"'; cx2.textAlign = 'left'; cx2.fillStyle = rgba(CREAM, .62 * ca); cx2.fillText(`×${c.n}`, c.x + c.s / 2 + 3, c.y + c.s / 2);
+    }
   }
 }
 
@@ -442,7 +532,20 @@ addEventListener('keydown', e => {
   else if (k === 'd') { document.body.classList.toggle('hide-ui'); fit(); }
 });
 addEventListener('resize', fit);
+// content: the module, or a batch of components (?v=one, stack, two, four, seven; ?v=components is four)
+const sKind = document.getElementById('sKind');
+for (const [k, s] of Object.entries(KINDS)) sKind.add(new Option(s.label, k));
+function setKind(k) {
+  kind = KINDS[k] ? k : 'module';
+  const spec = KINDS[kind];
+  CAPTION = spec.cap; NAME = spec.name ?? partsName(spec.parts);
+  seed = 11; CELLS = spec.parts ? cells(spec.parts) : [];
+  CLOUD = CELLS.flatMap((c, k) => c.id ? iconPoints(c, k) : []);
+  sKind.value = kind;
+}
+sKind.onchange = e => { setKind(e.target.value); e.target.blur(); replay(); };
 const q = new URLSearchParams(location.search);
+setKind(q.get('v') === 'components' ? 'four' : q.get('v'));
 if (q.get('bg') === 'screen') { stage.className = 'bg-screen'; document.getElementById('sBg').value = 'screen'; }
 if (q.has('full')) { close = false; document.getElementById('cClose').checked = false; }
 document.fonts.ready.then(() => { fit(); requestAnimationFrame(t => { last = t; frame(t); }); });
