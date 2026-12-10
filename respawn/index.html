@@ -10,6 +10,9 @@
     --ivory: rgb(239, 230, 208);
     --mute: rgb(138, 132, 116);
     --red: rgb(214, 69, 58);
+    /* the game's own buttons: unselected is near-black with a grey line, selected a dark red plate with a red line */
+    --btn-bg: rgb(12, 12, 11); --btn-line: rgb(62, 62, 58); --btn-line-hot: rgb(118, 118, 108); --btn-text: rgb(205, 205, 194);
+    --sel-bg: rgb(56, 22, 14);
     --amber: rgb(212, 160, 90);
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     --disket: "Disket Mono", ui-monospace, monospace;
@@ -67,13 +70,16 @@
      the selected one carries the only action */
   #cos { position: fixed; inset: 0; pointer-events: none; }
   .co { all: unset; box-sizing: border-box; position: absolute; width: 196px; padding: 8px 11px 10px; pointer-events: auto; cursor: pointer;
-        border: 1px solid rgba(239, 230, 208, .3); background: rgba(4, 3, 3, .86);
+        border: 1px solid var(--btn-line); background: var(--btn-bg);
         font-family: var(--disket); text-transform: uppercase; color: rgba(239, 230, 208, .82);
         transition: border-color .15s ease, background .15s ease, color .15s ease, opacity .25s ease; }
-  .co:hover, .co.hot { border-color: rgba(239, 230, 208, .65); background: rgba(22, 19, 15, .92); color: #fff6e4; }
-  .co.sel { border-color: var(--red); color: var(--ivory); cursor: default; }
+  .co:hover, .co.hot { border-color: var(--btn-line-hot); background: rgba(20, 20, 18, .94); color: #fff6e4; }
+  .co.sel { border-color: var(--btn-line); color: var(--ivory); cursor: default; }
   .co:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: 3px; }
-  .co .t { display: flex; align-items: center; gap: 9px; font-size: 12px; letter-spacing: 1.8px; }
+  .co .t { display: flex; align-items: center; gap: 9px; font-family: var(--mono); font-size: 12.5px; letter-spacing: .3px; text-transform: none; }
+  /* the selected point's name is the selected button, a band across the top of its panel */
+  .co.sel .t { margin: -9px -12px 0; padding: 8px 11px; border: 1px solid var(--red); background: var(--sel-bg); color: #fff6e4; }
+  .co.sel .s { margin-top: 8px; }
   .co .t .mk { flex: none; width: 7px; height: 7px; border: 1px solid var(--c); }
   .co.sel .t .mk { border-color: var(--red); background: var(--red); }
   .co .s { margin: 4px 0 0 16px; font-size: 9px; letter-spacing: 1.4px; color: var(--mute); }
@@ -89,30 +95,40 @@
   .co .ga .ship { width: 60px; height: 34px; }
   .co .ga .nm { margin-left: 3px; padding-bottom: 3px; }
   .co.in { animation: coIn .45s ease-out both; }
-  .co.swap { animation: coIn .22s ease-out .18s both; }    /* after the leader has drawn to it */
+  .co.slide { transition: transform .24s cubic-bezier(.2, .7, .2, 1), border-color .15s ease, background .15s ease, color .15s ease, opacity .25s ease; }   /* a type's callout moving to a newly picked point */
   @keyframes coIn { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
-  /* details: the selected callout opens wider, with a larger hologram and what the Assembly carries. The toggle is a
-     quiet text row above AWAKEN, so AWAKEN stays the one solid button */
+  /* details: the selected callout opens wider, with a larger hologram and what the Assembly carries. The toggle is an
+     unselected button above AWAKEN, so AWAKEN stays the one solid button */
   .co.open { width: 272px; }
   .co.open .ga .fig { width: 22px; height: 50px; }
   .co.open .ga .ship { width: 132px; height: 74px; }
-  .more { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; width: calc(100% + 22px); margin: 10px -11px 0; padding: 7px 11px;
-          cursor: pointer; border-top: 1px solid rgba(239, 230, 208, .14); font-size: 9px; letter-spacing: 1.6px; color: var(--mute); transition: color .15s ease; }
-  .more:hover { color: #fff6e4; }
-  .more:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: -3px; }
-  .more kbd { font: inherit; margin-right: 8px; padding: 0 4px; border: 1px solid rgba(239, 230, 208, .25); }
-  .dt { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 12px 0 0 16px; font-size: 9px; letter-spacing: 1.4px; animation: coIn .3s ease-out both; }
+  .more { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 12px 0 0; padding: 6px 9px;
+          cursor: pointer; border: 1px solid var(--btn-line); background: var(--btn-bg); font-family: var(--mono); font-size: 11.5px; letter-spacing: .3px;
+          text-transform: none; color: var(--btn-text); transition: border-color .15s ease, color .15s ease; }   /* an unselected button, as in the game */
+  .more:hover { border-color: var(--btn-line-hot); color: #fff6e4; }
+  .more:focus-visible { outline: 1px dashed rgba(239, 230, 208, .5); outline-offset: 2px; }
+  .more kbd { font: inherit; font-size: 10px; margin-right: 8px; padding: 0 4px; border: 1px solid var(--btn-line); color: var(--mute); }
+  .dt { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 12px 0 0 16px; font-size: 9px; letter-spacing: 1.4px; }
+  .dt.in { animation: coIn .3s ease-out both; }     /* only as the details open, not on every pick */
   .dt h4 { margin: 0 0 4px; font-weight: 400; font-size: 9px; color: var(--mute); }
   .dt ul { margin: 0; padding: 0; list-style: none; color: rgba(239, 230, 208, .82); line-height: 1.8; }
   .dt li span { color: var(--mute); }
-  .awaken { all: unset; box-sizing: border-box; position: relative; display: flex; justify-content: space-between; align-items: center;
-            width: calc(100% + 22px); margin: 10px -11px -10px; padding: 9px 11px; overflow: hidden; cursor: pointer; background: var(--red); color: #160806;
-            font-family: var(--disket); font-size: 12px; letter-spacing: 2.4px; text-transform: uppercase; transition: background .15s ease; }
-  .awaken .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 238, 222, .4); pointer-events: none; }
+  /* AWAKEN, in the game's own primary-button style: a sage plate, dark type, and a bracket frame just outside it
+     (dim sides, brighter corners) */
+  .awaken { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+            width: 100%; margin: 13px 0 3px; padding: 10px 9px 8px; cursor: pointer; background: rgb(200, 200, 183); color: #0b0b0b;
+            font-family: var(--disket); font-size: 15px; line-height: 11px; letter-spacing: 1px; text-transform: uppercase; transition: background .15s ease; }
+  .awaken::before, .awaken::after { content: ""; position: absolute; inset: -3px; pointer-events: none; }
+  .awaken::before { border-left: 1px solid rgb(50, 50, 46); border-right: 1px solid rgb(50, 50, 46); }
+  .awaken::after { --b: linear-gradient(rgb(125, 125, 114), rgb(125, 125, 114));
+                   background: var(--b) left top / 5px 1px, var(--b) left top / 1px 5px, var(--b) right top / 5px 1px, var(--b) right top / 1px 5px,
+                               var(--b) left bottom / 5px 1px, var(--b) left bottom / 1px 5px, var(--b) right bottom / 5px 1px, var(--b) right bottom / 1px 5px;
+                   background-repeat: no-repeat; }
+  .awaken .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 255, 246, .5); pointer-events: none; }
   .awaken span, .awaken small { position: relative; }
-  .awaken small { font-size: 9px; letter-spacing: 1.6px; opacity: .7; }
-  .awaken:hover { background: #e45a4c; }
-  .awaken:focus-visible { outline: 1px dashed var(--red); outline-offset: 4px; }
+  .awaken small { font-family: var(--mono); font-size: 9.5px; line-height: 9px; letter-spacing: .2px; text-transform: none; }
+  .awaken:hover { background: rgb(214, 214, 199); }
+  .awaken:focus-visible { outline: 1px dashed var(--ivory); outline-offset: 7px; }
 
   /* prototype controls, out of the way */
   .proto { position: fixed; left: 28px; bottom: 20px; display: flex; gap: 14px; align-items: center; font-family: var(--disket); font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--mute); }
@@ -125,7 +141,7 @@
   .blackout.on { opacity: 1; pointer-events: auto; }
   .blackout small { font-size: 9px; letter-spacing: 1.6px; }
   .blackout small i { font-style: normal; opacity: .5; }   /* prototype hint */
-  @media (prefers-reduced-motion: reduce) { .co.in, .co.swap, .dt { animation: none; } .lead.draw { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .co.in, .dt.in { animation: none; } .co.slide { transition: none; } .lead.draw { transition: none; } }
 </style>
 </head>
 <body>
@@ -192,7 +208,7 @@ function cloud(key, body, vbW, vbH, wPx) {
 }
 const LY = 140;          // light years across the map's width
 const ASPECT = .48;      // the map area's height over its width, kept at every window size so a light year is the same length both ways
-const CO = { elbow: 34, run: 22, pad: 12 };   // leader elbow and run, clearance between callouts
+const CO = { elbow: 34, run: 22, pad: 12 };   // where the straight leader meets the callout (this far out and up, then this much further across), clearance between callouts
 
 /* ---------- Seeded map: systems, gate links, the spot where the vessel was lost ---------- */
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -303,59 +319,95 @@ function bracket(h) {        // square reticle: four corners only, as on the Ins
     `M${sx*h},${sy*(h-c)}L${sx*h},${sy*h}L${sx*(h-c)},${sy*h}`).join("");
 }
 
-/* ---------- Callouts: one per type, on the selected point if it is that type, otherwise on its nearest ---------- */
+/* ---------- Callouts: one per type, on the selected point if it is that type, otherwise on the last one picked of it
+   (or its nearest). Placed together, so they never fight over a spot, and kept still: moving one costs more than a
+   worse spot, less than an overlap ---------- */
 const cos = document.getElementById("cos");
 let holdBtn = null;
+const lastOf = new Map();                          // type → its last selected point, so leaving a type leaves its callout put
+const sideOf = new Map();                          // type → the corner its callout last used, tried first on a new point
+const COST = { off: 20, overlap: 10, lost: 1.8, move: 2, moveSel: 2.2, moveNew: 1.9, route: 1.5, corner: .3 };   // off-screen and an overlap with another callout outweigh any mix of the rest; a callout stays where it is unless one of those forces it; when two must give way, the new pick moves, and on Details the other one does
 function calloutPoints() {
-  const out = [];
-  if (selected) out.push(selected);                // the selection is placed first, so it gets the best spot
-  for (const t of TYPES) if (!selected || selected.type !== t) { const n = POINTS.find(p => p.type === t); if (n) out.push(n); }
-  return out;
+  const out = TYPES.map(t => selected?.type === t ? selected : lastOf.get(t) || POINTS.find(p => p.type === t)).filter(Boolean);
+  for (const p of POINTS) if (!out.includes(p)) p.place = null;   // a point that loses its callout starts afresh next time
+  return out.sort((a, b) => (b === selected) - (a === selected));   // the selection first, for the opening's stagger
 }
-function drawCallouts(animate, swap) {
+const apart = (a, b) => a.x > b.x + b.w + CO.pad || a.x + a.w + CO.pad < b.x || a.y > b.y + b.h + CO.pad || a.y + a.h + CO.pad < b.y;
+// up-right, up-left, down-right, down-left, each on three leader lengths, with what each costs on its own
+function spots(p, w, h, swap) {
+  const [mx, my] = px(p), [lx, ly] = px(LOST), [sx, sy] = selected ? px(selected) : [lx, ly];
+  const lost = { x: lx - 10, y: ly - 10, w: 104, h: 20 };   // the "Vessel lost" mark is kept clear, like another callout
+  const side = sideOf.get(p.type);
+  return [1, 2, 3.4].flatMap(k => [[1, -1, k], [-1, -1, k], [1, 1, k], [-1, 1, k]]).map(([dx, dy, k]) => {
+    const ex = mx + dx * CO.elbow * k, ey = my + dy * CO.elbow * k, ax = ex + dx * CO.run;
+    const y0 = ey - 13, y = Math.max(Math.min(y0, H - 51 - h), ey - h + 13);   // near the bottom edge it slides up its leader, which still meets its side
+    const box = { x: dx > 0 ? ax : ax - w, y, w, h };
+    const onScreen = box.x > 16 && box.x + box.w < W - 16 && box.y > 110 && box.y + box.h < H - 50;
+    const onRoute = [...Array(13).keys()].some(i => { const x = lx + (sx - lx) * i / 12, y = ly + (sy - ly) * i / 12;   // off the route to the selection
+      return x > box.x - 4 && x < box.x + box.w + 4 && y > box.y - 4 && y < box.y + box.h + 4; });
+    const covered = POINTS.filter(q => q !== p && (([qx, qy]) => qx > box.x - 8 && qx < box.x + box.w + 8 && qy > box.y - 8 && qy < box.y + box.h + 8)(px(q))).length;
+    const same = o => o && o.dx === dx && o.dy === dy && o.k === k;
+    const move = p.place ? (same(p.place) ? 0 : p !== selected ? COST.move : swap ? COST.moveNew : COST.moveSel)   // where it was
+      : side && !same(side) ? COST.corner : 0;                                          // a new point: the type's usual corner
+    const kept = same(p.place);                     // where it already is only has to stay on screen (and clear of the other callouts, in placeAll):
+    const cost = (onScreen ? 0 : COST.off) + (kept ? 0 :   // the softer preferences only count when choosing a new spot
+      (apart(box, lost) ? 0 : COST.lost) + (onRoute ? COST.route : 0) + Math.min(1, covered * .2) + (k > 1 ? .05 : 0) + (y < y0 ? .1 : 0)) + move;
+    return { dx, dy, k, ex, ey, ax, box, cost };
+  });
+}
+// every combination of spots (at most 12 per callout, one callout per type), cheapest overall
+function placeAll(sets) {
+  let best = null, bestCost = Infinity;
+  const pick = (i, chosen, cost) => {
+    if (cost >= bestCost) return;
+    if (i === sets.length) { best = chosen.slice(); bestCost = cost; return; }
+    for (const s of sets[i]) {
+      const c = cost + s.cost + chosen.reduce((a, o) => a + (apart(o.box, s.box) ? 0 : COST.overlap), 0);
+      chosen.push(s); pick(i + 1, chosen, c); chosen.pop();
+    }
+  };
+  pick(0, [], 0);
+  return best;
+}
+function drawCallouts(animate, swap, opening) {
+  // a callout already on screen is rebuilt in place, never unfolded again; one moving to a new point slides from where its type's was
+  const was = new Map(POINTS.filter(p => p.co).map(p => { const m = new DOMMatrix(getComputedStyle(p.co).transform);   // where it shows, mid-slide too
+    return [p.type, { p, x: p.co.offsetLeft + m.m41, y: p.co.offsetTop + m.m42 }]; }));
   cos.textContent = ""; leads.textContent = ""; holdBtn = null;
   for (const p of POINTS) { p.co = null; p.lead = null; p.g.classList.remove("has-co"); }
-  const [lx, ly] = px(LOST);
-  const placed = [{ x: lx - 10, y: ly - 10, w: 104, h: 20 }];   // the "Vessel lost" mark is kept clear, like another callout
-  calloutPoints().forEach((p, i) => {
+  const items = calloutPoints().map((p, i) => {
     const sel = p === selected, t = p.type, open = sel && details;
     const c = document.createElement(sel ? "div" : "button");
     if (!sel) { c.type = "button"; c.addEventListener("click", () => select(p)); }
-    c.className = `co ${t.id} m-${t.mark}${sel ? " sel" : ""}${open ? " open" : ""}${animate ? " in" : swap && p === swap ? " swap" : ""}`;
+    c.className = `co ${t.id} m-${t.mark}${sel ? " sel" : ""}${open ? " open" : ""}${animate ? " in" : ""}`;
     if (animate) c.style.animationDelay = (.5 + i * .14) + "s";   // on open, after its leader has drawn
     c.style.setProperty("--c", t.color);
     const [fw, sw] = open ? [22, 132] : [14, 60];     // the art's width on screen: larger in the details
     c.innerHTML = `<div class="t"><span class="mk"></span>${t.named ? p.name : t.title}</div>
       <div class="s">${p.id} · ${Math.round(p.ly)} LY</div>
       <div class="ga" aria-label="${t.shell}, ${t.assembly}"><svg class="art fig" viewBox="0 0 40 92" aria-hidden="true">${cloud("shell" + fw, SHELL, 40, 92, fw)}</svg><svg class="art ship" viewBox="0 0 64 36" aria-hidden="true">${cloud(t.assembly + sw, SHIPS[t.assembly] || "", 64, 36, sw)}</svg><span class="nm">${t.assembly}</span></div>`
-      + (open ? `<div class="dt" id="dt"><div><h4>Modules</h4><ul>${(t.modules || []).map(m => `<li>${m}</li>`).join("")}</ul></div>
+      + (open ? `<div class="dt${opening ? " in" : ""}" id="dt"><div><h4>Modules</h4><ul>${(t.modules || []).map(m => `<li>${m}</li>`).join("")}</ul></div>
         <div><h4>Cargo</h4><ul>${(t.cargo || []).map(([n, q]) => `<li>${n} <span>×${q}</span></li>`).join("")}</ul></div></div>` : "");
     if (sel) { c.appendChild(moreBtn(open)); c.appendChild(awakenBtn()); }
     c.addEventListener("pointerenter", () => setHot(p)); c.addEventListener("pointerleave", () => setHot(null));
     cos.appendChild(c);
-    const h = c.offsetHeight, w = c.offsetWidth, [mx, my] = px(p);
-    // try up-right, up-left, down-right, down-left, then the same with longer leaders. Best: on screen, clear of the
-    // other callouts, the "Vessel lost" mark and the route to the selection, covering as few other markers as possible
-    let best = null;
-    for (const [dx, dy, k] of [1, 2, 3.4].flatMap(k => [[1, -1, k], [-1, -1, k], [1, 1, k], [-1, 1, k]])) {
-      const ex = mx + dx * CO.elbow * k, ey = my + dy * CO.elbow * k, ax = ex + dx * CO.run;
-      const box = { x: dx > 0 ? ax : ax - w, y: ey - 13, w, h };
-      const onScreen = box.x > 16 && box.x + box.w < W - 16 && box.y > 110 && box.y + box.h < H - 50;
-      const clear = placed.every(b => box.x > b.x + b.w + CO.pad || box.x + box.w + CO.pad < b.x || box.y > b.y + b.h + CO.pad || box.y + box.h + CO.pad < b.y);
-      const [sx, sy] = selected ? px(selected) : [lx, ly];   // and off the route from "Vessel lost" to the selection
-      const onRoute = [...Array(13).keys()].some(i => { const x = lx + (sx - lx) * i / 12, y = ly + (sy - ly) * i / 12;
-        return x > box.x - 4 && x < box.x + box.w + 4 && y > box.y - 4 && y < box.y + box.h + 4; });
-      const covered = POINTS.filter(q => q !== p && (([qx, qy]) => qx > box.x - 8 && qx < box.x + box.w + 8 && qy > box.y - 8 && qy < box.y + box.h + 8)(px(q))).length;
-      const cand = { dx, dy, ex, ey, ax, box, score: (onScreen ? 0 : 4) + (clear ? 0 : 2) + (onRoute ? 1.5 : 0) + Math.min(1, covered * .2) + (k > 1 ? .05 : 0) };
-      if (!best || cand.score < best.score) best = cand;
-      if (cand.score === 0) break;
-    }
-    placed.push(best.box);
+    return { p, c, sel, i };
+  });
+  const chosen = placeAll(items.map(({ p, c }) => spots(p, c.offsetWidth, c.offsetHeight, swap)));
+  items.forEach(({ p, c, sel, i }, n) => {
+    const best = chosen[n], [mx, my] = px(p);
+    p.place = { dx: best.dx, dy: best.dy, k: best.k }; sideOf.set(p.type, p.place);
     c.style.left = best.box.x + "px"; c.style.top = best.box.y + "px";
-    const r0 = sel ? 16 : 6;                         // the leader starts just outside the marker, or the reticle
-    const path = `M${mx + best.dx * r0},${my + best.dy * r0}L${best.ex},${best.ey}L${best.ax},${best.ey}`;
+    const from = was.get(p.type), moved = !animate && from && from.p !== p;
+    if (moved && !reduceMotion.matches) {
+      c.style.transform = `translate(${from.x - best.box.x}px, ${from.y - best.box.y}px)`;
+      c.getBoundingClientRect(); c.classList.add("slide"); c.style.transform = "";
+    }
+    const r0 = sel ? 16 : 6;                         // a straight leader, from just outside the marker (or the reticle) to the callout's side
+    const lx = best.ax - mx, ly = best.ey - my, ld = Math.hypot(lx, ly) || 1;
+    const path = `M${mx + lx / ld * r0},${my + ly / ld * r0}L${best.ax},${best.ey}`;
     p.lead = el("path", { class: "lead" + (sel ? " sel" : ""), d: path }, leads);
-    if (animate || (swap && p === swap)) {           // on open, and for a newly picked point: the leader draws out from the point, then the callout fades in
+    if (animate || moved) {                          // on open, and for a newly picked point: the leader draws out from the point
       const len = p.lead.getTotalLength();
       p.lead.style.strokeDasharray = len; p.lead.style.strokeDashoffset = len;
       if (animate) p.lead.style.transitionDelay = (.25 + i * .14) + "s";
@@ -379,7 +431,7 @@ function moreBtn(open) {
 function toggleDetails() {
   if (done || holding) return;                     // mid-hold the rebuild would drop Awaken and its pointerup
   const f = focusedControl();
-  details = !details; hot = null; drawCallouts(false);
+  details = !details; hot = null; drawCallouts(false, null, details);
   refocus(f);
 }
 // a callout rebuild drops focus: put it back on the same control (Details or Awaken) in the new callout
@@ -389,7 +441,7 @@ function refocus(f) { if (f) document.querySelector(f)?.focus({ preventScroll: t
 function awakenBtn() {
   const b = document.createElement("button");
   b.type = "button"; b.className = "awaken";   // in the Tab order; Space / Enter on it hold through the window's key handler
-  b.innerHTML = `<span class="fill"></span><span>Awaken</span><small>Hold</small>`;
+  b.innerHTML = `<span class="fill"></span><span>Awaken</span><small>Press and hold</small>`;
   b.addEventListener("pointerdown", e => { e.preventDefault(); startHold(); });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, stopHold);
   holdBtn = b; return b;
@@ -399,7 +451,7 @@ function awakenBtn() {
 function setHot(p) { hot = p; paint(); }
 function select(p) {
   if (selected === p || done) return;
-  selected = p; hold = 0; holding = false; hot = null;   // the hovered callout may be rebuilt, and never send its pointerleave
+  selected = p; lastOf.set(p.type, p); hold = 0; holding = false; hot = null;   // the hovered callout may be rebuilt, and never send its pointerleave
   const fromCallout = document.activeElement?.closest?.(".co");
   drawCallouts(false, p);    // the selected point takes its type's callout
   if (fromCallout) document.querySelector(".awaken")?.focus({ preventScroll: true });   // the old callout is gone: keep keyboard focus on the screen
@@ -477,7 +529,7 @@ function shimmer(now) {
 
 /* ---------- Controls ---------- */
 function setCount(mode, animate) {
-  buildPoints(mode); selected = POINTS.find(p => p.type === TYPES[0]) || POINTS[0]; hot = null;
+  buildPoints(mode); selected = POINTS.find(p => p.type === TYPES[0]) || POINTS[0]; hot = null; lastOf.clear(); sideOf.clear();
   drawMap(); drawCallouts(animate);
   document.querySelectorAll(".proto button").forEach(b => b.setAttribute("aria-pressed", b.dataset.n === mode));
   const u = new URL(location); u.searchParams.set("n", mode); history.replaceState(null, "", u);
@@ -494,11 +546,11 @@ addEventListener("keydown", e => {
     const i = POINTS.indexOf(selected), n = POINTS[(i + (e.key === "ArrowDown" ? 1 : -1) + POINTS.length) % POINTS.length];
     if (n) select(n);
   }
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {       // to the next type's nearest point
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {       // to the next type's callout (its last picked point, or its nearest)
     e.preventDefault();
     const types = TYPES.filter(t => POINTS.some(p => p.type === t)), i = types.indexOf(selected.type);
     const t = types[(i + (e.key === "ArrowRight" ? 1 : -1) + types.length) % types.length];
-    select(POINTS.find(p => p.type === t));
+    select(lastOf.get(t) || POINTS.find(p => p.type === t));   // to that type's callout, where it last was
   }
 });
 addEventListener("keyup", e => { if (e.code === "Space" || e.code === "Enter") stopHold(); });
